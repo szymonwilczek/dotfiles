@@ -1,0 +1,42 @@
+{
+  "talos-companion": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "/home/wolfie/.local/bin/talos-agent-hook agy",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/wolfie/.local/bin/talos-agent-hook agy",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/wolfie/.local/bin/talos-agent-hook agy",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "/home/wolfie/.local/bin/talos-agent-hook agy",
+        "timeout": 5
+      }
+    ]
+  }
+}
