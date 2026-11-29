@@ -20,12 +20,48 @@
           (window-width . 0.5))))
 
 
+(defun my/latex--master-p (file)
+  "Return non-nil if FILE contains a \\begin{document} line."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (goto-char (point-min))
+    (re-search-forward "^[ \t]*\\\\begin{document}" nil t)))
+
+(defun my/latex-master-file ()
+  "Return the absolute path of the master .tex file for current buffer.
+A file with \\begin{document} is its own master; a string `TeX-master'
+wins next; otherwise the nearest parent directory holding a .tex file
+with \\begin{document} (main.tex first) provides it."
+  (let ((file (buffer-file-name)))
+    (unless file
+      (user-error "Current buffer is not visiting a file"))
+    (setq file (expand-file-name file))
+    (cond
+     ((my/latex--master-p file) file)
+     ((and (boundp 'TeX-master) (stringp TeX-master))
+      (expand-file-name
+       (if (string-suffix-p ".tex" TeX-master) TeX-master
+         (concat TeX-master ".tex"))
+       (file-name-directory file)))
+     (t
+      (let ((dir (file-name-directory file)) master)
+        (while (and dir (not master))
+          (let ((cands (directory-files dir t "\\.tex\\'")))
+            (setq master
+                  (seq-find #'my/latex--master-p
+                            (append (seq-filter
+                                     (lambda (f)
+                                       (string= (file-name-nondirectory f)
+                                                "main.tex"))
+                                     cands)
+                                    cands))))
+          (let ((up (file-name-directory (directory-file-name dir))))
+            (setq dir (unless (equal up dir) up))))
+        (or master file))))))
+
 (defun my/latex-get-pdf-file ()
-  "Return path to the corresponding PDF file for current buffer."
-  (let ((tex-file (or (buffer-file-name)
-                      (and (fboundp 'TeX-master-file) (TeX-master-file t)))))
-    (when tex-file
-      (concat (file-name-sans-extension tex-file) ".pdf"))))
+  "Return path to the PDF built from the master file of current buffer."
+  (concat (file-name-sans-extension (my/latex-master-file)) ".pdf"))
 
 (defvar my/latex-error-last-pos nil
   "Last searched position in *latexmk-output* buffer.")
@@ -33,10 +69,10 @@
 (defun my/latex-compile (&optional callback)
   "Compile current LaTeX file asynchronously via latexmk in background."
   (interactive)
-  (let ((tex-file (buffer-file-name)))
-    (unless tex-file
-      (user-error "Current buffer is not visiting a file"))
-    (save-buffer)
+  (let ((tex-file (my/latex-master-file)))
+    (save-some-buffers t (lambda ()
+                           (and buffer-file-name
+                                (derived-mode-p 'tex-mode 'bibtex-mode))))
     (my/latex-compile-file tex-file callback)))
 
 (defun my/latex-compile-file (tex-file &optional callback)
@@ -64,7 +100,7 @@
          (when (and cb (functionp cb))
            (funcall cb)))
         ((string-prefix-p "exited abnormally" event)
-         (message "LaTeX compilation failed. Press SPC m e to jump to error or SPC m l to view log.")))))))
+         (message "LaTeX compilation failed. Press SPC l e to jump to error or SPC l l to view log.")))))))
 
 (defun my/latex-show-log ()
   "Toggle display of the compilation output log buffer."
@@ -77,20 +113,18 @@
             (delete-window win)
           (pop-to-buffer buf))))))
 
-(defvar-local my/latex-error-index 0
-  "Index of currently viewed error in buffer.")
+(defvar my/latex-error-index 0
+  "Index of the error shown last by `my/latex-next-error'.")
 
 (defun my/latex-get-log-file ()
   "Return path to the compilation .log file for current buffer."
-  (let ((tex-file (or (buffer-file-name)
-                      (and (fboundp 'TeX-master-file) (TeX-master-file t)))))
-    (when tex-file
-      (concat (file-name-sans-extension (expand-file-name tex-file)) ".log"))))
+  (concat (file-name-sans-extension (my/latex-master-file)) ".log"))
 
 (defun my/latex-parse-errors ()
-  "Parse all compilation errors from the .log file."
+  "Parse compilation errors from the .log file as (FILE LINE . MSG)."
   (let ((errors nil)
-        (log-file (my/latex-get-log-file)))
+        (log-file (my/latex-get-log-file))
+        (master-dir (file-name-directory (my/latex-master-file))))
     (when (and log-file (file-exists-p log-file))
       (with-temp-buffer
         (insert-file-contents log-file)
@@ -99,16 +133,19 @@
         ;; or file.tex:<line>: <msg>
         (goto-char (point-min))
         (while (re-search-forward "^\\([^:\n\r\t ]+\\.tex\\):\\([0-9]+\\): *\\([^\n\r]+\\)" nil t)
-          (let ((line (string-to-number (match-string 2)))
+          (let ((file (expand-file-name (match-string 1) master-dir))
+                (line (string-to-number (match-string 2)))
                 (msg (string-trim (match-string 3))))
-            (push (cons line msg) errors)))
+            (push (cons file (cons line msg)) errors)))
         ;; standard TeX: ! <msg> \n l.<line>
         (goto-char (point-min))
         (while (re-search-forward "^! *\\([^\n\r]+\\)\n+l\\.\\([0-9]+\\)" nil t)
           (let ((msg (string-trim (match-string 1)))
                 (line (string-to-number (match-string 2))))
-            (push (cons line msg) errors)))))
-    (seq-uniq (nreverse errors) (lambda (a b) (= (car a) (car b))))))
+            (push (cons nil (cons line msg)) errors)))))
+    (seq-uniq (nreverse errors)
+              (lambda (a b) (and (equal (car a) (car b))
+                                 (= (cadr a) (cadr b)))))))
 
 (defun my/latex-next-error ()
   "Jump to the next compilation error in the current LaTeX buffer."
@@ -121,9 +158,12 @@
                       0
                     my/latex-error-index))
              (item (nth idx errors))
-             (line (car item))
-             (msg (cdr item)))
+             (file (car item))
+             (line (cadr item))
+             (msg (cddr item)))
         (setq my/latex-error-index (1+ idx))
+        (when (and file (file-exists-p file))
+          (find-file file))
         (goto-char (point-min))
         (forward-line (1- line))
         (ignore-errors (recenter))
@@ -134,7 +174,7 @@
   (interactive)
   (let ((pdf-file (my/latex-get-pdf-file)))
     (if (not (and pdf-file (file-exists-p pdf-file)))
-        (message "No PDF found. Compile first with SPC m c")
+        (message "No PDF found. Compile first with SPC l a")
       (my/latex-view-pdf-file pdf-file))))
 
 (defun my/latex-view-pdf-file (pdf-file)
