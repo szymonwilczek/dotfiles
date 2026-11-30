@@ -244,6 +244,39 @@ ignores the current perspective."
         select-enable-clipboard t
         mouse-drag-copy-region nil)
 
+  ;; One system clipboard, read and written through wl-clipboard
+  ;; wl-copy/wl-paste talk to the compositor directly (data-control)
+  ;; and always see the current one
+  (defvar my/wl-clipboard-last nil
+    "Text last exchanged with the Wayland clipboard.")
+
+  (defun my/wl-clipboard-cut (text)
+    "Put TEXT on the Wayland clipboard with wl-copy."
+    (setq my/wl-clipboard-last (substring-no-properties text))
+    (let ((proc (make-process :name "wl-copy"
+                              :command '("wl-copy" "--type" "text/plain;charset=utf-8")
+                              :connection-type 'pipe
+                              :coding 'utf-8
+                              :noquery t)))
+      (process-send-string proc my/wl-clipboard-last)
+      (process-send-eof proc)))
+
+  (defun my/wl-clipboard-paste ()
+    "Return the Wayland clipboard text, or nil if Emacs already has it."
+    (let* ((coding-system-for-read 'utf-8)
+           (text (with-temp-buffer
+                   (when (eql 0 (call-process "timeout" nil t nil "2"
+                                              "wl-paste" "--no-newline"
+                                              "--type" "text/plain"))
+                     (buffer-string)))))
+      (unless (or (null text) (string-empty-p text)
+                  (equal text my/wl-clipboard-last))
+        (setq my/wl-clipboard-last text))))
+
+  (when (and (executable-find "wl-copy") (executable-find "wl-paste"))
+    (setq interprogram-cut-function #'my/wl-clipboard-cut
+          interprogram-paste-function #'my/wl-clipboard-paste))
+
   (defun my/pgtk-normalize-display (orig-fn display &rest args)
     "Ensure PGTK frames never attempt to open an X11 display like :0."
     (let ((clean-display (if (and (stringp display)
