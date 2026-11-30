@@ -238,6 +238,25 @@ ignores the current perspective."
     (or (my/project-root--detect dir)
         (file-name-as-directory (expand-file-name dir)))))
 
+(defconst my/wl-clipboard-text-types
+  '("text/plain;charset=utf-8" "UTF8_STRING" "text/plain")
+  "Clipboard text types to ask wl-paste for, best first.
+Bare text/plain comes last: GTK programs such as zathura convert it to
+ASCII and turn every non-ASCII byte into an escape like \\C3\\B3.")
+
+(defun my/wl-clipboard-text ()
+  "Return the text on the Wayland clipboard, or nil if it holds none.
+Waits at most 2 s per type, so a stuck source cannot hang Emacs."
+  (let ((coding-system-for-read 'utf-8))
+    (with-temp-buffer
+      (seq-some (lambda (type)
+                  (erase-buffer)
+                  (when (eql 0 (call-process "timeout" nil t nil "2"
+                                             "wl-paste" "--no-newline"
+                                             "--type" type))
+                    (buffer-string)))
+                my/wl-clipboard-text-types))))
+
 ;; Protect PGTK against accidental X11 / Xwayland frame requests
 (when (featurep 'pgtk)
   (setq select-enable-primary nil
@@ -263,12 +282,7 @@ ignores the current perspective."
 
   (defun my/wl-clipboard-paste ()
     "Return the Wayland clipboard text, or nil if Emacs already has it."
-    (let* ((coding-system-for-read 'utf-8)
-           (text (with-temp-buffer
-                   (when (eql 0 (call-process "timeout" nil t nil "2"
-                                              "wl-paste" "--no-newline"
-                                              "--type" "text/plain"))
-                     (buffer-string)))))
+    (let ((text (my/wl-clipboard-text)))
       (unless (or (null text) (string-empty-p text)
                   (equal text my/wl-clipboard-last))
         (setq my/wl-clipboard-last text))))
