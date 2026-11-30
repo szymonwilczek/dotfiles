@@ -27,3 +27,5 @@ app-notifications = false
 config-file = themes/current.conf
 config-file = theme.conf
 config-file = font.conf
+
+copy-on-select = clipboard
