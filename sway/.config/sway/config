@@ -21,6 +21,7 @@ exec ~/.config/sway/scripts/sh/modal.sh wallpaper --hidden
 exec ~/.config/sway/scripts/sh/modal.sh calculator --hidden
 exec ~/.config/sway/scripts/sh/modal.sh net-info --hidden
 exec wl-paste --watch cliphist store
+exec ~/.cargo/bin/wl-clip-persist --clipboard regular
 
 # Output configuration
 output * subpixel none
