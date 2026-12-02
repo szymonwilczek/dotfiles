@@ -11,6 +11,8 @@ set zoom-step 5
 set page-v-padding 10
 set page-h-padding 10
 set pages-per-row 1
+set first-page-column "1:2"
+set page-mode "equal_width"
 set scroll-step 60
 set scroll-full-overlap 0.15
 set scroll-page-aware true
