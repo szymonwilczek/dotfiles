@@ -1,15 +1,34 @@
 ;;; UI styling, themes and typography -*- lexical-binding: t; -*-
 
+(defvar my/host-font-family "Typus Mono 92"
+  "Default frame font family (overridden by host.el).")
+(defvar my/host-font-height 130
+  "Default frame font height in 1/10 pt (overridden by host.el).")
+(defvar my/host-font-weight 'light
+  "Default frame font weight symbol (overridden by host.el).")
+(defvar my/host-au-themes-dir "~/Dokumenty/GitHub/au-themes"
+  "Directory containing local au-themes checkout (overridden by host.el).")
+(defvar my/host-default-theme 'au-salina-night
+  "Preferred theme symbol when available (overridden by host.el).")
+(defvar my/host-fallback-theme 'modus-vivendi
+  "Built-in fallback theme symbol when `my/host-default-theme' is missing.")
+(defvar my/host-line-numbers-type 'relative
+  "Initial `display-line-numbers-type': relative, t, or nil.")
+
 ;; Typography & Frames
-(add-to-list 'default-frame-alist '(font . "Typus Mono 92-13:weight=light"))
+(add-to-list 'default-frame-alist
+             (cons 'font (format "%s-%d:weight=%s"
+                                 my/host-font-family
+                                 (/ my/host-font-height 10)
+                                 (symbol-name my/host-font-weight))))
 
 (defun my/set-font-faces (&optional frame)
   "Applies default font to given frame or current frame."
   (with-selected-frame (or frame (selected-frame))
     (set-face-attribute 'default nil
-                        :family "Typus Mono 92"
-                        :height 130
-                        :weight 'light
+                        :family my/host-font-family
+                        :height my/host-font-height
+                        :weight my/host-font-weight
                         :slant 'normal)))
 
 (my/set-font-faces)
@@ -20,7 +39,11 @@
               cursor-in-non-selected-windows nil)
 (blink-cursor-mode -1)
 
-(global-display-line-numbers-mode 1)
+(if my/host-line-numbers-type
+    (progn
+      (setq-default display-line-numbers-type my/host-line-numbers-type)
+      (global-display-line-numbers-mode 1))
+  (global-display-line-numbers-mode -1))
 (global-hl-line-mode 1)
 (setq-default display-line-numbers-width 3)
 
@@ -55,25 +78,33 @@
               (setq display-line-numbers nil))))
 
 ;; Themes & Theme Persistence
-(add-to-list 'custom-theme-load-path (expand-file-name
-                                      "~/Dokumenty/GitHub/au-themes"))
-(use-package au-themes
-  :load-path "~/Dokumenty/GitHub/au-themes"
-  :demand t)
+(let ((themes-dir (expand-file-name my/host-au-themes-dir)))
+  (when (file-directory-p themes-dir)
+    (add-to-list 'load-path themes-dir)
+    (add-to-list 'custom-theme-load-path themes-dir)
+    (require 'au-themes nil t)))
 
 (defvar my/theme-cache-file
   (expand-file-name ".theme-cache" user-emacs-directory))
 
+(defun my/theme-available-p (theme)
+  "Return non-nil if THEME is loaded or present on `custom-theme-load-path'."
+  (and theme
+       (or (custom-theme-p theme)
+           (memq theme (custom-available-themes)))))
+
 (defun my/get-cached-theme ()
-  "Return saved theme symbol from `.theme-cache', or fallback to `au-salina-night'."
-  (if (file-exists-p my/theme-cache-file)
-      (let ((theme-sym (intern (with-temp-buffer
-                                 (insert-file-contents my/theme-cache-file)
-                                 (string-trim (buffer-string))))))
-        (if (custom-theme-p theme-sym)
-            theme-sym
-          'au-salina-night))
-    'au-salina-night))
+  "Return saved theme symbol from `.theme-cache', or an available fallback."
+  (let* ((cached (when (file-exists-p my/theme-cache-file)
+                   (intern (with-temp-buffer
+                             (insert-file-contents my/theme-cache-file)
+                             (string-trim (buffer-string))))))
+         (default (if (my/theme-available-p my/host-default-theme)
+                      my/host-default-theme
+                    my/host-fallback-theme)))
+    (if (my/theme-available-p cached)
+        cached
+      default)))
 
 (defun my/save-theme-to-cache (theme)
   "Persist THEME symbol to `.theme-cache'."

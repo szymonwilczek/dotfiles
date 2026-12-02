@@ -5,26 +5,39 @@
     (normal-top-level-add-subdirs-to-load-path)))
 
 (require 'core)
-(require 'packages-mod)
-(require 'evil-mod)
-(require 'ui-mod)
-(require 'completion-mod)
-(require 'lsp-mod)
-(require 'project-mod)
-(require 'git-mod)
-(require 'terminal-mod)
-(require 'org-mod)
-(require 'markdown-mod)
-(require 'latex-mod)
-(require 'preview-mod)
-(require 'bibliography-mod)
-(require 'agent-mod)
-(require 'jot-mod)
-(require 'dired-mod)
-(require 'tramp-mod)
-(require 'chashitsu-mod)
-(require 'mail-mod)
-(require 'kanso-mod)
-(require 'talos-mod)
+(defvar my/host-disabled-modules nil
+  "Module symbols disabled by host.el for the current machine.")
+(load (expand-file-name "host.el" user-emacs-directory) 'noerror 'nomessage)
+
+(defun my/require-module (feat)
+  "Require module FEAT unless disabled in `my/host-disabled-modules'."
+  (let* ((name (symbol-name feat))
+         (short (intern (string-remove-suffix "-mod" name))))
+    (unless (or (memq feat my/host-disabled-modules)
+                (memq short my/host-disabled-modules))
+      (require feat))))
+
+(dolist (mod '(packages-mod
+               evil-mod
+               ui-mod
+               completion-mod
+               lsp-mod
+               project-mod
+               git-mod
+               terminal-mod
+               org-mod
+               markdown-mod
+               latex-mod
+               preview-mod
+               bibliography-mod
+               agent-mod
+               jot-mod
+               dired-mod
+               tramp-mod
+               chashitsu-mod
+               mail-mod
+               kanso-mod
+               talos-mod))
+  (my/require-module mod))
 
 (provide 'init)
