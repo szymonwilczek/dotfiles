@@ -15,7 +15,13 @@ hex_raw() {
 # convert '#RRGGBB' to 'rgb(r, g, b)'
 hex_to_rgb() {
     local hex="${1#"#"}"
-                    printf "rgb(%d, %d, %d)" "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
+    printf "rgb(%d, %d, %d)" "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
+}
+
+hex_to_rgba() {
+    local hex="${1#"#"}"
+    local alpha="$2"
+    printf "rgba(%d, %d, %d, %s)" "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}" "$alpha"
 }
 
 HEX_BG_DARK_RAW="$(hex_raw "$COLOR_BG_DARK")"
@@ -315,52 +321,99 @@ cursor-color = ${COLOR_BORDER_FOCUSED}
 cursor-text = ${COLOR_BG_DARK}
 EOF
 
+# Zathura theme: zathura/.config/zathura/theme.conf
+mkdir -p "${DOTFILES_DIR}/zathura/.config/zathura"
+cat <<EOF >"${DOTFILES_DIR}/zathura/.config/zathura/theme.conf"
+# Generated automatically by dotfiles/theme/apply.sh - DO NOT EDIT MANUALLY
+# Edit dotfiles/theme/colors.sh instead!
+
+set font "${FONT_MAIN} normal 10"
+
+set default-bg              "${COLOR_BG_DARK}"
+set default-fg              "${COLOR_TEXT_MAIN}"
+
+set statusbar-bg            "${COLOR_BG_SURFACE}"
+set statusbar-fg            "${COLOR_TEXT_MAIN}"
+
+set inputbar-bg             "${COLOR_BG_SURFACE}"
+set inputbar-fg             "${COLOR_TEXT_FOCUSED}"
+
+set completion-bg           "${COLOR_BG_SURFACE}"
+set completion-fg           "${COLOR_TEXT_MAIN}"
+set completion-group-bg     "${COLOR_BG_DARK}"
+set completion-group-fg     "${COLOR_TEXT_MUTED}"
+set completion-highlight-bg "${COLOR_BG_ACTIVE}"
+set completion-highlight-fg "${COLOR_TEXT_FOCUSED}"
+
+set index-bg                "${COLOR_BG_DARK}"
+set index-fg                "${COLOR_TEXT_MAIN}"
+set index-active-bg         "${COLOR_BG_ACTIVE}"
+set index-active-fg         "${COLOR_TEXT_FOCUSED}"
+
+set notification-bg         "${COLOR_BG_SURFACE}"
+set notification-fg         "${COLOR_TEXT_FOCUSED}"
+set notification-warning-bg "${COLOR_BG_ACTIVE}"
+set notification-warning-fg "${COLOR_TEXT_FOCUSED}"
+set notification-error-bg   "#301616"
+set notification-error-fg   "${COLOR_ACCENT_URGENT}"
+
+set render-loading-bg       "${COLOR_BG_DARK}"
+set render-loading-fg       "${COLOR_TEXT_MUTED}"
+
+set highlight-color         "$(hex_to_rgba "$COLOR_BORDER_FOCUSED" "0.35")"
+set highlight-active-color  "$(hex_to_rgba "$COLOR_ACCENT_URGENT" "0.45")"
+set highlight-fg            "${COLOR_BG_DARK}"
+
+set recolor-lightcolor      "${COLOR_BG_DARK}"
+set recolor-darkcolor       "#c8c8c8"
+EOF
+
 # Firefox theme 'simple': theme/firefox/{userChrome,userContent}.css
 FF_DIR="${DOTFILES_DIR}/theme/firefox"
 mkdir -p "$FF_DIR"
 
 # Theme API key -> palette
-FF_FRAME="${COLOR_BG_DARK}"                          # frame
-FF_FRAME_INACTIVE="${COLOR_BG_DARK}"                 # frame_inactive
-FF_TAB_BG_TEXT="${COLOR_TEXT_MAIN}"                  # tab_background_text
-FF_TAB_SELECTED="${COLOR_BG_ACTIVE}"                 # tab_selected
-FF_TAB_TEXT="${COLOR_TEXT_FOCUSED}"                  # tab_text
-FF_TAB_LINE="${COLOR_BORDER_FOCUSED}"                # tab_line
-FF_TAB_LOADING="${COLOR_TEXT_FOCUSED}"               # tab_loading
-FF_TAB_SEPARATOR="${COLOR_BORDER_INACTIVE}"          # tab_background_separator
+FF_FRAME="${COLOR_BG_DARK}"                 # frame
+FF_FRAME_INACTIVE="${COLOR_BG_DARK}"        # frame_inactive
+FF_TAB_BG_TEXT="${COLOR_TEXT_MAIN}"         # tab_background_text
+FF_TAB_SELECTED="${COLOR_BG_ACTIVE}"        # tab_selected
+FF_TAB_TEXT="${COLOR_TEXT_FOCUSED}"         # tab_text
+FF_TAB_LINE="${COLOR_BORDER_FOCUSED}"       # tab_line
+FF_TAB_LOADING="${COLOR_TEXT_FOCUSED}"      # tab_loading
+FF_TAB_SEPARATOR="${COLOR_BORDER_INACTIVE}" # tab_background_separator
 FF_TAB_HOVER="${COLOR_BORDER_UNFOCUSED}"
-FF_TOOLBAR="${COLOR_BG_SURFACE}"                     # toolbar
-FF_TOOLBAR_TEXT="${COLOR_TEXT_FOCUSED}"              # toolbar_text
-FF_ICONS="${COLOR_TEXT_FOCUSED}"                     # icons
-FF_ICONS_ATTENTION="${COLOR_ACCENT_URGENT}"          # icons_attention
-FF_BUTTON_HOVER="${COLOR_BG_ACTIVE}"                 # button_background_hover
-FF_BUTTON_ACTIVE="${COLOR_BORDER_INACTIVE}"          # button_background_active
-FF_FIELD="${COLOR_BG_DARK}"                          # toolbar_field
-FF_FIELD_TEXT="${COLOR_TEXT_FOCUSED}"                # toolbar_field_text
-FF_FIELD_BORDER="${COLOR_BG_DARK}"                   # toolbar_field_border (= field: no seam)
-FF_FIELD_FOCUS="${COLOR_BG_DARK}"                    # toolbar_field_focus
-FF_FIELD_TEXT_FOCUS="${COLOR_TEXT_FOCUSED}"          # toolbar_field_text_focus
-FF_FIELD_BORDER_FOCUS="${COLOR_BORDER_FOCUSED}"      # toolbar_field_border_focus
-FF_FIELD_HIGHLIGHT="${COLOR_BORDER_FOCUSED}"         # toolbar_field_highlight
-FF_FIELD_HIGHLIGHT_TEXT="${COLOR_BG_DARK}"           # toolbar_field_highlight_text
-FF_FIELD_SEPARATOR="${COLOR_BORDER_INACTIVE}"        # toolbar_field_separator
-FF_TOP_SEPARATOR="transparent"                       # toolbar_top_separator
-FF_BOTTOM_SEPARATOR="transparent"                    # toolbar_bottom_separator
-FF_VERTICAL_SEPARATOR="${COLOR_BORDER_INACTIVE}"     # toolbar_vertical_separator
-FF_POPUP="${COLOR_BG_SURFACE}"                       # popup
-FF_POPUP_TEXT="${COLOR_TEXT_FOCUSED}"                # popup_text
-FF_POPUP_BORDER="${COLOR_BORDER_INACTIVE}"           # popup_border
-FF_POPUP_HIGHLIGHT="${COLOR_BG_ACTIVE}"              # popup_highlight
-FF_POPUP_HIGHLIGHT_TEXT="${COLOR_TEXT_FOCUSED}"      # popup_highlight_text
-FF_SIDEBAR="${COLOR_BG_SURFACE}"                     # sidebar
-FF_SIDEBAR_TEXT="${COLOR_TEXT_FOCUSED}"              # sidebar_text
-FF_SIDEBAR_BORDER="${COLOR_BORDER_SUBTLE}"           # sidebar_border
-FF_SIDEBAR_HIGHLIGHT="${COLOR_BG_ACTIVE}"            # sidebar_highlight
-FF_SIDEBAR_HIGHLIGHT_TEXT="${COLOR_TEXT_FOCUSED}"    # sidebar_highlight_text
-FF_NTP="${COLOR_BG_DARK}"                            # ntp_background
-FF_NTP_CARD="${COLOR_BG_SURFACE}"                    # ntp_card_background
-FF_NTP_TEXT="${COLOR_TEXT_FOCUSED}"                  # ntp_text
-FF_ACCENT="${COLOR_BORDER_FOCUSED}"                  # focus rings, primary buttons, links
+FF_TOOLBAR="${COLOR_BG_SURFACE}"                  # toolbar
+FF_TOOLBAR_TEXT="${COLOR_TEXT_FOCUSED}"           # toolbar_text
+FF_ICONS="${COLOR_TEXT_FOCUSED}"                  # icons
+FF_ICONS_ATTENTION="${COLOR_ACCENT_URGENT}"       # icons_attention
+FF_BUTTON_HOVER="${COLOR_BG_ACTIVE}"              # button_background_hover
+FF_BUTTON_ACTIVE="${COLOR_BORDER_INACTIVE}"       # button_background_active
+FF_FIELD="${COLOR_BG_DARK}"                       # toolbar_field
+FF_FIELD_TEXT="${COLOR_TEXT_FOCUSED}"             # toolbar_field_text
+FF_FIELD_BORDER="${COLOR_BG_DARK}"                # toolbar_field_border (= field: no seam)
+FF_FIELD_FOCUS="${COLOR_BG_DARK}"                 # toolbar_field_focus
+FF_FIELD_TEXT_FOCUS="${COLOR_TEXT_FOCUSED}"       # toolbar_field_text_focus
+FF_FIELD_BORDER_FOCUS="${COLOR_BORDER_FOCUSED}"   # toolbar_field_border_focus
+FF_FIELD_HIGHLIGHT="${COLOR_BORDER_FOCUSED}"      # toolbar_field_highlight
+FF_FIELD_HIGHLIGHT_TEXT="${COLOR_BG_DARK}"        # toolbar_field_highlight_text
+FF_FIELD_SEPARATOR="${COLOR_BORDER_INACTIVE}"     # toolbar_field_separator
+FF_TOP_SEPARATOR="transparent"                    # toolbar_top_separator
+FF_BOTTOM_SEPARATOR="transparent"                 # toolbar_bottom_separator
+FF_VERTICAL_SEPARATOR="${COLOR_BORDER_INACTIVE}"  # toolbar_vertical_separator
+FF_POPUP="${COLOR_BG_SURFACE}"                    # popup
+FF_POPUP_TEXT="${COLOR_TEXT_FOCUSED}"             # popup_text
+FF_POPUP_BORDER="${COLOR_BORDER_INACTIVE}"        # popup_border
+FF_POPUP_HIGHLIGHT="${COLOR_BG_ACTIVE}"           # popup_highlight
+FF_POPUP_HIGHLIGHT_TEXT="${COLOR_TEXT_FOCUSED}"   # popup_highlight_text
+FF_SIDEBAR="${COLOR_BG_SURFACE}"                  # sidebar
+FF_SIDEBAR_TEXT="${COLOR_TEXT_FOCUSED}"           # sidebar_text
+FF_SIDEBAR_BORDER="${COLOR_BORDER_SUBTLE}"        # sidebar_border
+FF_SIDEBAR_HIGHLIGHT="${COLOR_BG_ACTIVE}"         # sidebar_highlight
+FF_SIDEBAR_HIGHLIGHT_TEXT="${COLOR_TEXT_FOCUSED}" # sidebar_highlight_text
+FF_NTP="${COLOR_BG_DARK}"                         # ntp_background
+FF_NTP_CARD="${COLOR_BG_SURFACE}"                 # ntp_card_background
+FF_NTP_TEXT="${COLOR_TEXT_FOCUSED}"               # ntp_text
+FF_ACCENT="${COLOR_BORDER_FOCUSED}"               # focus rings, primary buttons, links
 
 cat <<EOF >"${FF_DIR}/userChrome.css"
 /* Generated automatically by dotfiles/theme/apply.sh - DO NOT EDIT MANUALLY */
@@ -607,6 +660,14 @@ pkill -SIGUSR2 -x waybar 2>/dev/null || true
 # reload running tmux server if active
 if pgrep tmux >/dev/null 2>&1; then
     tmux source-file "${DOTFILES_DIR}/tmux/.tmux.conf" 2>/dev/null || true
+fi
+
+# reload running zathura instances if active
+if command -v busctl >/dev/null 2>&1 && command -v gdbus >/dev/null 2>&1; then
+    for dest in $(busctl --user list --no-legend 2>/dev/null | awk '/^org\.pwmt\.zathura\.PID-/ {print $1}'); do
+        gdbus call --session --dest "$dest" --object-path /org/pwmt/zathura \
+            --method org.pwmt.zathura.SourceConfig >/dev/null 2>&1 || true
+    done
 fi
 
 echo "Theme applied successfully!"
