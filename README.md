@@ -16,8 +16,8 @@ These dotfiles are managed using **GNU Stow**, which creates symbolic links from
 
 ```sh
 git clone <repo-url> ~/Documents/GitHub/dotfiles
-cd ~/Documents/GitHub/dotfiles
-stow emacs ghostty git nvim pipewire starship sway tmux vim waybar zathura zsh
+cd ~/Dokumenty/Documents/dotfiles
+stow -t ~ emacs ghostty git nvim pipewire starship sway tmux vim waybar zathura zsh
 ```
 
 ### Host Profiles (`hosts/`)
