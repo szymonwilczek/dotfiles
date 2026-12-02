@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SWAY_DIR="$(dirname "$(dirname "$(realpath "$0")")")"
+SWAY_DIR="$(dirname "$(dirname "$(dirname "$(realpath "$0")")")")"
 LIST_FILE="$SWAY_DIR/tiled_apps.list"
+HOST_LIST_FILE="$SWAY_DIR/tiled_apps.host.list"
 CONF_FILE="$SWAY_DIR/tiled.conf"
 
 # apps of the list, joined into one regex alternative
 apps=()
-if [[ -f "$LIST_FILE" ]]; then
-    while IFS= read -r app || [[ -n "$app" ]]; do
-        # remove whitespace chars from start and end
-        app="$(echo "$app" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-        # skip empty lines and comments
-        [[ -z "$app" || "$app" =~ ^# ]] && continue
-        apps+=("$app")
-    done <"$LIST_FILE"
-fi
+for src_list in "$LIST_FILE" "$HOST_LIST_FILE"; do
+    if [[ -f "$src_list" ]]; then
+        while IFS= read -r app || [[ -n "$app" ]]; do
+            # remove whitespace chars from start and end
+            app="$(echo "$app" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+            # skip empty lines and comments
+            [[ -z "$app" || "$app" =~ ^# ]] && continue
+            apps+=("$app")
+        done <"$src_list"
+    fi
+done
 tiled=$(
     IFS='|'
     echo "${apps[*]}"
