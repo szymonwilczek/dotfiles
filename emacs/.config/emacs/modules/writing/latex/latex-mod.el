@@ -407,8 +407,8 @@ a .tex file with \\begin{document} (main.tex first) provides it."
 
 (defun my/latex-synctex-jump (file line &optional col)
   "Jump to FILE at LINE and optional COL in a normal GUI frame, safely for Evil.
-Skips the jot scratchpad frame, switches to the perspective owning FILE
-if needed, and returns the selected frame's title for compositor focus."
+Skips the jot scratchpad frame and switches to the perspective owning
+FILE if needed, without stealing compositor focus from Zathura."
   (unless (and (stringp file) (not (string-empty-p file)) (file-exists-p file))
     (user-error "SyncTeX target file does not exist: %s" file))
   (let* ((target-line (max 1 (cond
@@ -424,9 +424,7 @@ if needed, and returns the selected frame's title for compositor focus."
          (target (my/latex--pick-gui-frame-and-persp buf file))
          (frame (car target))
          (persp-name (cdr target)))
-    (if noninteractive
-        (select-frame frame)
-      (select-frame-set-input-focus frame))
+    (select-frame frame)
     (when (and (bound-and-true-p persp-mode)
                (fboundp 'persp-switch)
                persp-name
@@ -479,9 +477,7 @@ if needed, and returns the selected frame's title for compositor focus."
             (run-hooks 'post-command-hook)))))
     (unless noninteractive
       (redisplay))
-    (or (frame-parameter frame 'name)
-        (frame-parameter frame 'title)
-        "")))
+    t))
 
 (require 'latex-keys)
 
