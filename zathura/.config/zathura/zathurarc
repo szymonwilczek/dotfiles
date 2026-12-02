@@ -18,6 +18,7 @@ set scroll-full-overlap 0.15
 set scroll-page-aware true
 set continuous-hist-save true
 set filemonitor "glib"
+set page-cache-size 40
 
 set guioptions ""
 set statusbar-basename true
