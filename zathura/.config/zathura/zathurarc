@@ -12,6 +12,11 @@ set pages-per-row 1
 set scroll-step 60
 
 set guioptions ""
+set statusbar-basename true
+set statusbar-home-tilde true
+set statusbar-page-percent true
+set statusbar-h-padding 10
+set statusbar-v-padding 4
 set selection-notification false
 
 # Ascetic high-contrast invert settings
@@ -23,4 +28,5 @@ set recolor-darkcolor "#ffffff"
 map i recolor
 map <C-i> recolor
 map R reload
+map b toggle_statusbar
 map [normal] F follow
