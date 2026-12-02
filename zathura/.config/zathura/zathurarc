@@ -1,6 +1,7 @@
 set database "sqlite"
 set selection-clipboard "clipboard"
 set synctex true
+set dbus-raise-window false
 
 set adjust-open "best-fit"
 set zoom-min 10
