@@ -1,3 +1,0 @@
----
-dnf_exclude_packages:
-  - gnome-tour

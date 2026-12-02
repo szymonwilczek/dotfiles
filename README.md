@@ -15,12 +15,6 @@ _My very personal configuration of my very personal dotfiles_
 These dotfiles are managed using **GNU Stow**, which automatically creates symbolic links from your home directory pointing to the repository.
 Sick tool, I recommend using it very much.
 
-## Declarative System Provisioning (Ansible)
-
-To achieve reproducible and idempotent system provisioning (inspired by NixOS package management, but on Fedora), package installation, third-party repositories, and Flatpaks I've automated them via **Ansible**.
-
-See [`ansible/README.md`](ansible/README.md) for full docs and architecture details if you are curious soul.
-
 ## 📸 Screenshots
 
 Since I'm using `sway` most of the time I don't even see my wallpaper. Very often I see just my terminal (shoutout [`ghostty`](https://ghostty.org/)!)
