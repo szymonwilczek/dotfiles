@@ -5,9 +5,9 @@
 
 sleep 0.3
 
-OUTPUTS=$(swaymsg -t get_outputs | jq -r '.[].name')
+OUTPUTS=$(swaymsg -t get_outputs | jq -r '.[] | select(.active) | .name')
 
-# ensure each output has its :1 workspace
+# ensure each active output has its :1 workspace
 for OUTPUT in $OUTPUTS; do
     swaymsg "focus output $OUTPUT"
     swaymsg "workspace \"${OUTPUT}:1\""
@@ -24,6 +24,18 @@ for ENTRY in $PLAIN_WS; do
     swaymsg "workspace \"${WS_OUTPUT}:1\""
 done
 
-# focus back to the main monitor
-swaymsg "focus output DP-2"
-swaymsg "workspace \"DP-2:1\""
+# focus primary output from host.conf if present and active, else first active output
+PRIMARY=""
+HOST_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/sway/host.conf"
+if [ -f "$HOST_CONF" ]; then
+    PRIMARY=$(awk '/^set \$primary_output / {print $3; exit}' "$HOST_CONF")
+fi
+
+if [ -z "$PRIMARY" ] || ! printf '%s\n' "$OUTPUTS" | grep -qx "$PRIMARY"; then
+    PRIMARY=$(printf '%s\n' "$OUTPUTS" | head -n 1)
+fi
+
+if [ -n "$PRIMARY" ]; then
+    swaymsg "focus output $PRIMARY"
+    swaymsg "workspace \"${PRIMARY}:1\""
+fi
