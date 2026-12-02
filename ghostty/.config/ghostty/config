@@ -29,3 +29,4 @@ config-file = theme.conf
 config-file = font.conf
 
 copy-on-select = clipboard
+config-file = ?host.conf
