@@ -29,4 +29,8 @@ map i recolor
 map <C-i> recolor
 map R reload
 map b toggle_statusbar
+map d scroll half-down
+map u scroll half-up
+map D toggle_page_mode
+map <S-d> toggle_page_mode
 map [normal] F follow
