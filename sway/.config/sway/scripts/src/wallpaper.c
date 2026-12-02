@@ -50,6 +50,11 @@ typedef struct {
 
 static char *list_path(void)
 {
+	char *host = g_build_filename(g_get_user_config_dir(),
+				      "sway/wallpapers.host", NULL);
+	if (g_file_test(host, G_FILE_TEST_EXISTS))
+		return host;
+	g_free(host);
 	return g_build_filename(g_get_user_config_dir(), "sway/wallpapers.list",
 				NULL);
 }
