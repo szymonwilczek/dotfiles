@@ -42,4 +42,5 @@ map u scroll half-up
 map D toggle_page_mode
 map <S-d> toggle_page_mode
 map P feedkeys ":set recolor false<Return>:set guioptions s<Return>"
+map <Esc> feedkeys ":nohlsearch<Return>"
 map [normal] F follow
