@@ -59,6 +59,7 @@ window#waybar {
 #cpu,
 #temperature,
 #memory,
+#battery,
 #network,
 #pulseaudio {
   padding: 0 12px;
@@ -79,13 +80,15 @@ window#waybar {
 #cpu:hover,
 #temperature:hover,
 #memory:hover,
+#battery:hover,
 #network:hover,
 #pulseaudio:hover {
   background-color: @bg_surface;
   color: @text_focused;
 }
 
-#temperature.critical {
+#temperature.critical,
+#battery.critical {
   color: @accent_urgent;
 }
 
