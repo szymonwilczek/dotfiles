@@ -20,6 +20,7 @@ set continuous-hist-save true
 set filemonitor "glib"
 set page-cache-size 40
 set page-thumbnail-size 16777216
+set render-loading false
 
 set guioptions ""
 set statusbar-basename true
