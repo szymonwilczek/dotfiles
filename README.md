@@ -10,10 +10,31 @@ _My very personal configuration of my very personal dotfiles_
 
 </div>
 
-## 📂 Managed with GNU Stow
+## Managed with GNU Stow
 
-These dotfiles are managed using **GNU Stow**, which automatically creates symbolic links from your home directory pointing to the repository.
-Sick tool, I recommend using it very much.
+These dotfiles are managed using **GNU Stow**, which creates symbolic links from your home directory pointing to the repository:
+
+```sh
+git clone <repo-url> ~/Documents/GitHub/dotfiles
+cd ~/Documents/GitHub/dotfiles
+stow emacs ghostty git nvim pipewire starship sway tmux vim waybar zathura zsh
+```
+
+### Host Profiles (`hosts/`)
+
+Machine-specific and shared Sway, Waybar, Ghostty, Zathura, Emacs, Zsh, and WirePlumber settings are configured via TOML under `hosts/`:
+
+- `hosts/default.toml` - shared baseline parameters across all hosts
+- `hosts/<hostname>.toml` - host overrides (`hosts/prometheus.toml`, `hosts/dionisus.toml`)
+- `hosts/local.toml` - optional untracked local overrides (gitignored)
+
+Generate the active host's configs and build the Sway C helpers:
+
+```sh
+./hosts/apply.py
+./sway/.config/sway/scripts/sh/generate-tiled-rules.sh
+make -C sway/.config/sway/scripts/src all
+```
 
 ## 📸 Screenshots
 
