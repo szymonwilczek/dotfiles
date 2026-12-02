@@ -266,6 +266,223 @@ a .tex file with \\begin{document} (main.tex first) provides it."
   (let ((ctx (my/latex--sync-context)))
     (my/latex-compile (lambda () (my/latex--zathura-forward-sync ctx)))))
 
+(defun my/latex--normal-window-p (win)
+  "Return non-nil if WIN is a regular non-side, non-agent editing window."
+  (and (window-live-p win)
+       (not (window-minibuffer-p win))
+       (not (window-dedicated-p win))
+       (not (window-parameter win 'window-side))
+       (not (and (fboundp 'my/agent-related-buffer-p)
+                 (my/agent-related-buffer-p (window-buffer win))))))
+
+(defun my/latex--find-buffer-for-file (file)
+  "Return an existing file-visiting buffer matching canonical FILE, or nil."
+  (let ((target (file-truename (expand-file-name file))))
+    (seq-find
+     (lambda (buf)
+       (when-let* ((bfile (buffer-file-name (or (buffer-base-buffer buf) buf))))
+         (and (file-exists-p bfile)
+              (string= (file-truename bfile) target))))
+     (buffer-list))))
+
+(defun my/latex--scratch-frame-p (frame)
+  "Return non-nil if FRAME is the dedicated jot scratchpad frame."
+  (or (and (fboundp 'my/jot-scratch-frame-p)
+           (my/jot-scratch-frame-p frame))
+      (frame-parameter frame 'my/jot-scratch)
+      (equal (frame-parameter frame 'title) "jot-scratch")))
+
+(defun my/latex--normal-gui-frames ()
+  "Return graphic Emacs frames excluding the jot scratchpad frame."
+  (seq-filter (lambda (f)
+                (and (display-graphic-p f)
+                     (not (my/latex--scratch-frame-p f))))
+              (frame-list)))
+
+(defun my/latex--persp-names-in-frame (frame)
+  "Return perspective names in FRAME when `persp-mode' is active."
+  (when (and (bound-and-true-p persp-mode)
+             (fboundp 'persp-names)
+             (fboundp 'perspectives-hash))
+    (with-selected-frame frame
+      (persp-names))))
+
+(defun my/latex--find-persp-for-buffer (frame buffer)
+  "Return perspective name in FRAME holding BUFFER, preferring current."
+  (when (and (bound-and-true-p persp-mode)
+             (fboundp 'persp-buffers)
+             (fboundp 'perspectives-hash))
+    (with-selected-frame frame
+      (let ((curr (and (fboundp 'persp-curr) (persp-curr)))
+            (hash (perspectives-hash frame)))
+        (if (and curr (memq buffer (persp-buffers curr)))
+            (persp-name curr)
+          (seq-find (lambda (name)
+                      (when-let* ((p (gethash name hash)))
+                        (memq buffer (persp-buffers p))))
+                    (persp-names)))))))
+
+(defun my/latex--persp-owns-file-p (frame persp-name file)
+  "Return non-nil if PERSP-NAME in FRAME owns FILE via buffers or directory."
+  (let* ((hash (perspectives-hash frame))
+         (p (gethash persp-name hash))
+         (true-file (file-truename (expand-file-name file)))
+         (file-dir (file-name-directory true-file))
+         (persp-dir (and (boundp 'my/persp-directories)
+                         (cdr (assoc persp-name my/persp-directories)))))
+    (or (and persp-dir
+             (file-directory-p persp-dir)
+             (string-prefix-p (file-name-as-directory (file-truename persp-dir))
+                              true-file))
+        (and p
+             (seq-some
+              (lambda (b)
+                (when-let* ((bf (buffer-file-name (or (buffer-base-buffer b) b))))
+                  (and (string-match-p "\\.tex\\'" bf)
+                       (file-exists-p bf)
+                       (let ((bf-dir (file-name-directory (file-truename bf))))
+                         (or (string-prefix-p bf-dir file-dir)
+                             (string-prefix-p file-dir bf-dir))))))
+              (persp-buffers p))))))
+
+(defun my/latex--find-persp-for-file (frame file)
+  "Return perspective name in FRAME associated with FILE's project, or nil."
+  (when (and (bound-and-true-p persp-mode)
+             (fboundp 'persp-current-name)
+             (fboundp 'perspectives-hash))
+    (with-selected-frame frame
+      (let ((curr-name (persp-current-name)))
+        (if (my/latex--persp-owns-file-p frame curr-name file)
+            curr-name
+          (seq-find (lambda (name)
+                      (my/latex--persp-owns-file-p frame name file))
+                    (persp-names)))))))
+
+(defun my/latex--pick-gui-frame-and-persp (buffer file)
+  "Return (FRAME . PERSP-NAME) among non-scratch GUI frames for BUFFER/FILE."
+  (let ((gui-frames (my/latex--normal-gui-frames)))
+    (or
+     ;; already visible in a window of a normal GUI frame
+     (seq-some
+      (lambda (f)
+        (when (seq-some (lambda (w) (eq (window-buffer w) buffer))
+                        (window-list f 'no-minibuf))
+          (cons f (my/latex--find-persp-for-buffer f buffer))))
+      gui-frames)
+     ;; already belongs to a perspective on a normal GUI frame
+     (seq-some
+      (lambda (f)
+        (when-let* ((pname (my/latex--find-persp-for-buffer f buffer)))
+          (cons f pname)))
+      gui-frames)
+     ;; belongs to a perspective matching the file's directory/siblings
+     (seq-some
+      (lambda (f)
+        (when-let* ((pname (my/latex--find-persp-for-file f file)))
+          (cons f pname)))
+      gui-frames)
+     ;; any visible or existing normal GUI frame
+     (when-let* ((f (or (seq-find #'frame-visible-p gui-frames)
+                        (car gui-frames))))
+       (cons f nil))
+     ;; create a new normal GUI frame in the daemon
+     (let ((new-frame (if noninteractive
+                          (selected-frame)
+                        (make-frame-on-display
+                         (or (getenv "WAYLAND_DISPLAY") "wayland-1" "wayland-0")))))
+       (when (and (not noninteractive) (fboundp 'my/set-font-faces))
+         (my/set-font-faces new-frame))
+       (cons new-frame nil)))))
+
+(defun my/latex--pick-target-window (frame buffer)
+  "Return a suitable window on FRAME to display BUFFER."
+  (let ((wins (window-list frame 'no-minibuf)))
+    (or (seq-find (lambda (w) (eq (window-buffer w) buffer)) wins)
+        (let ((sel (frame-selected-window frame)))
+          (when (my/latex--normal-window-p sel) sel))
+        (car (sort (seq-filter #'my/latex--normal-window-p wins)
+                   (lambda (a b)
+                     (> (* (window-pixel-width a) (window-pixel-height a))
+                        (* (window-pixel-width b) (window-pixel-height b)))))))))
+
+(defun my/latex-synctex-jump (file line &optional col)
+  "Jump to FILE at LINE and optional COL in a normal GUI frame, safely for Evil.
+Skips the jot scratchpad frame, switches to the perspective owning FILE
+if needed, and returns the selected frame's title for compositor focus."
+  (unless (and (stringp file) (not (string-empty-p file)) (file-exists-p file))
+    (user-error "SyncTeX target file does not exist: %s" file))
+  (let* ((target-line (max 1 (cond
+                              ((integerp line) line)
+                              ((stringp line) (string-to-number line))
+                              (t 1))))
+         (target-col (cond
+                      ((integerp col) col)
+                      ((stringp col) (string-to-number col))
+                      (t 0)))
+         (buf (or (my/latex--find-buffer-for-file file)
+                  (find-file-noselect (expand-file-name file))))
+         (target (my/latex--pick-gui-frame-and-persp buf file))
+         (frame (car target))
+         (persp-name (cdr target)))
+    (if noninteractive
+        (select-frame frame)
+      (select-frame-set-input-focus frame))
+    (when (and (bound-and-true-p persp-mode)
+               (fboundp 'persp-switch)
+               persp-name
+               (not (string= persp-name (with-selected-frame frame (persp-current-name)))))
+      (with-selected-frame frame
+        (persp-switch persp-name)))
+    (when (and (bound-and-true-p persp-mode)
+               (fboundp 'persp-add-buffer))
+      (with-selected-frame frame
+        (persp-add-buffer buf)))
+    (let ((win (or (my/latex--pick-target-window frame buf)
+                   (progn
+                     (select-frame frame)
+                     (display-buffer buf)))))
+      (unless (eq (window-buffer win) buf)
+        (set-window-buffer win buf))
+      (with-selected-window win
+        (with-current-buffer buf
+          (let ((target-pos (save-restriction
+                              (widen)
+                              (goto-char (point-min))
+                              (forward-line (1- target-line))
+                              (when (> target-col 0)
+                                (move-to-column (1- target-col)))
+                              (point))))
+            (unless (and (>= target-pos (point-min)) (<= target-pos (point-max)))
+              (widen))
+            (when (fboundp 'evil-set-jump)
+              (evil-set-jump))
+            (when (bound-and-true-p evil-local-mode)
+              (when (and (fboundp 'evil-visual-state-p) (evil-visual-state-p))
+                (evil-exit-visual-state))
+              (when (and (fboundp 'evil-normal-state-p)
+                         (not (evil-normal-state-p)))
+                (evil-normal-state)))
+            (deactivate-mark)
+            (goto-char target-pos)
+            (set-window-point win target-pos)
+            (when (fboundp 'outline-show-entry)
+              (ignore-errors (outline-show-entry)))
+            (when (fboundp 'fold-dwim-show)
+              (ignore-errors (fold-dwim-show)))
+            (ignore-errors (recenter))
+            (when (fboundp 'global-hl-line-highlight)
+              (global-hl-line-highlight))
+            (when (fboundp 'hl-line-highlight)
+              (hl-line-highlight))
+            (when (fboundp 'pulse-momentary-highlight-one-line)
+              (pulse-momentary-highlight-one-line (point)))
+            (run-hooks 'post-command-hook)))))
+    (unless noninteractive
+      (redisplay))
+    (or (frame-parameter frame 'name)
+        (frame-parameter frame 'title)
+        "")))
+
 (require 'latex-keys)
 
 (provide 'latex-mod)
