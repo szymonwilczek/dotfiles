@@ -1,0 +1,42 @@
+# Laptop profile (dionisus / dio — Fedora Workstation GNOME + Sway)
+
+[meta]
+primary_output = "eDP-1"
+
+[apps]
+explorer    = "nautilus"
+taskmanager = "gnome-system-monitor"
+qt_theme    = "none"
+
+[sway]
+sync_kde_cursor = false
+
+[sway.idle]
+dpms_timeout  = 300
+lock_timeout  = 600
+before_sleep  = "swaylock -f -c 121212"
+lid_close_cmd = "systemctl suspend"
+
+[sway.audio]
+bind_scroll_lock = false
+bind_xf86_audio  = true
+bind_brightness  = true
+bind_vesktop     = false
+
+[[sway.outputs]]
+name  = "eDP-1"
+mode  = "1920x1080"
+pos   = "0 0"
+scale = 1.0
+
+[waybar]
+mode = "auto_single"
+
+[ghostty]
+font_size = 12
+
+[emacs]
+font_height = 120
+
+[pipewire]
+enable_rules = []

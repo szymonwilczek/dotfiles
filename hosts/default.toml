@@ -1,0 +1,245 @@
+# Base configuration for all machines (single source of truth).
+# Machine profiles in hosts/<hostname>.toml and optional hosts/local.toml
+# deep-merge on top of these defaults.
+
+[meta]
+primary_output = ""  # empty = auto-detect first active Sway output
+
+[apps]
+terminal     = "ghostty"
+launcher     = "fuzzel"
+explorer     = "auto"  # "auto" (xdg-mime -> dolphin/nautilus/thunar) or explicit command
+taskmanager  = "auto"  # "auto" (plasma-systemmonitor / gnome-system-monitor / btop) or explicit command
+browser      = "firefox"
+editor       = "env GDK_BACKEND=wayland emacsclient -c -a ''"
+qt_theme     = "auto"  # "auto", "kde", "gtk3", "none"
+cursor_theme = "Adwaita"
+cursor_size  = 24
+
+[sway]
+mod                           = "Mod4"
+left                          = "h"
+down                          = "j"
+up                            = "k"
+right                         = "l"
+border_pixel                  = 2
+floating_border               = 2
+titlebar_padding_h            = 8
+titlebar_padding_v            = 5
+title_align                   = "center"
+smart_gaps                    = true
+gaps_inner                    = 0
+gaps_outer                    = 0
+hide_edge_borders             = "smart"
+focus_follows_mouse           = true
+workspace_auto_back_and_forth = false
+subpixel                      = "none"
+render_bit_depth              = ""
+sync_kde_cursor               = false
+modals                        = ["pipewire-mixer", "audio-switcher", "powermenu", "wallpaper", "calculator", "net-info"]
+extra_tiled_apps              = []
+extra_raw                     = ""
+
+[sway.keyboard]
+xkb_layout   = "pl_clean"
+repeat_delay = 310
+repeat_rate  = 30
+
+[sway.pointer]
+pointer_accel = 0.0
+accel_profile = "flat"
+
+[sway.touchpad]
+enabled        = true
+tap            = true
+natural_scroll = true
+dwt            = true
+accel_profile  = "adaptive"
+pointer_accel  = 0.0
+
+[sway.idle]
+enabled          = true
+dpms_timeout     = 600
+lock_timeout     = 0
+lock_command     = "swaylock -f -c 121212"
+before_sleep     = ""
+lid_close_cmd    = ""
+pipewire_inhibit = true
+
+[sway.audio]
+volume_step      = 5
+brightness_step  = 5
+bind_scroll_lock = false
+bind_xf86_audio  = true
+bind_brightness  = true
+bind_vesktop     = false
+
+[sway.binds]
+"$mod+Return"                = "exec $term"
+"$mod+Shift+Return"          = "exec $editor"
+"$mod+a"                     = "kill"
+"$mod+s"                     = "exec $menu"
+"$mod+e"                     = "exec $explorer"
+"$mod+period"                = "exec carmenta --vim --disable-gifs --close-on-select --scale 1.15"
+"Ctrl+Shift+Escape"          = "exec $taskmanager"
+"$mod+Shift+c"               = "exec ~/.config/sway/scripts/sh/reload.sh"
+"$mod+$left"                 = "focus left"
+"$mod+$down"                 = "focus down"
+"$mod+$up"                   = "focus up"
+"$mod+$right"                = "focus right"
+"$mod+Shift+$left"           = "move left"
+"$mod+Shift+$down"           = "move down"
+"$mod+Shift+$up"             = "move up"
+"$mod+Shift+$right"          = "move right"
+"$mod+Ctrl+$left"            = "mark --add --replace _swap; focus left; swap container with mark _swap; [con_mark=\"^_swap$\"] focus; unmark _swap"
+"$mod+Ctrl+$down"            = "mark --add --replace _swap; focus down; swap container with mark _swap; [con_mark=\"^_swap$\"] focus; unmark _swap"
+"$mod+Ctrl+$up"              = "mark --add --replace _swap; focus up; swap container with mark _swap; [con_mark=\"^_swap$\"] focus; unmark _swap"
+"$mod+Ctrl+$right"           = "mark --add --replace _swap; focus right; swap container with mark _swap; [con_mark=\"^_swap$\"] focus; unmark _swap"
+"$mod+bracketleft"           = "focus output left"
+"$mod+bracketright"          = "focus output right"
+"$mod+Shift+bracketleft"     = "move container to output left; focus output left"
+"$mod+Shift+bracketright"    = "move container to output right; focus output right"
+"$mod+q"                     = "exec ~/.config/sway/scripts/sh/easyfocus.sh"
+"$mod+1"                     = "exec $ws switch 1"
+"$mod+2"                     = "exec $ws switch 2"
+"$mod+3"                     = "exec $ws switch 3"
+"$mod+4"                     = "exec $ws switch 4"
+"$mod+5"                     = "exec $ws switch 5"
+"$mod+6"                     = "exec $ws switch 6"
+"$mod+7"                     = "exec $ws switch 7"
+"$mod+8"                     = "exec $ws switch 8"
+"$mod+9"                     = "exec $ws switch 9"
+"$mod+0"                     = "exec $ws switch 10"
+"$mod+Shift+1"               = "exec $ws move 1"
+"$mod+Shift+2"               = "exec $ws move 2"
+"$mod+Shift+3"               = "exec $ws move 3"
+"$mod+Shift+4"               = "exec $ws move 4"
+"$mod+Shift+5"               = "exec $ws move 5"
+"$mod+Shift+6"               = "exec $ws move 6"
+"$mod+Shift+7"               = "exec $ws move 7"
+"$mod+Shift+8"               = "exec $ws move 8"
+"$mod+Shift+9"               = "exec $ws move 9"
+"$mod+Shift+0"               = "exec $ws move 10"
+"--whole-window $mod+button4" = "exec $ws next"
+"--whole-window $mod+button5" = "exec $ws prev"
+"$mod+v"                     = "exec ~/.config/sway/scripts/sh/clipboard.sh"
+"$mod+t"                     = "layout toggle tabbed split"
+"$mod+Tab"                   = "focus parent"
+"$mod+Shift+Tab"             = "focus child"
+"$mod+f"                     = "fullscreen"
+"$mod+z"                     = "exec ~/.config/sway/scripts/sh/toggle-floating.sh"
+"$mod+space"                 = "focus mode_toggle"
+"Mod1+Tab"                   = "exec ~/.config/sway/scripts/sh/alt-tab.sh next"
+"Mod1+Shift+Tab"             = "exec ~/.config/sway/scripts/sh/alt-tab.sh prev"
+"$mod+p"                     = "exec ~/.config/sway/scripts/sh/modal.sh audio-switcher"
+"$mod+Shift+p"               = "exec ~/.config/sway/scripts/sh/modal.sh pipewire-mixer"
+"$mod+Shift+w"               = "exec ~/.config/sway/scripts/sh/modal.sh wallpaper"
+"$mod+i"                     = "exec ~/.config/sway/scripts/sh/toggle-sys-info.sh"
+"$mod+n"                     = "exec ~/.config/sway/scripts/sh/toggle-night-light.sh"
+"$mod+grave"                 = "exec ~/.config/sway/scripts/sh/jot-scratch.sh"
+"$mod+c"                     = "exec ~/.config/sway/scripts/sh/modal.sh calculator"
+"$mod+b"                     = "exec ~/.config/sway/scripts/sh/window-picker.sh"
+"$mod+Shift+r"               = "exec ~/.config/sway/scripts/sh/record-screen.sh"
+"$mod+x"                     = "exec ~/.config/sway/scripts/sh/modal.sh powermenu"
+"Print"                      = "exec grim -g \"$(slurp)\" - | wl-copy"
+"$mod+Shift+s"               = "exec grim -g \"$(slurp)\" - | tee \"$HOME/Obrazy/Zrzuty ekranu/Zrzut ekranu_$(date +'%Y%m%d_%H%M%S').png\" | wl-copy -t image/png"
+"$mod+Shift+o"               = "exec ~/.config/sway/scripts/sh/ocr-snip.sh"
+"$mod+y"                     = "exec ~/.config/sway/scripts/sh/color-picker.sh"
+
+[sway.window_rules]
+rules = [
+  'for_window [app_id="pavucontrol"] resize set 700 500, move position center',
+  'for_window [app_id="gwenview"] resize set 900 600, move position center',
+  'for_window [app_id="carmenta"] move position center',
+  'for_window [app_id="steam"] resize set 900 600, move position center',
+  'for_window [app_id="dolphin"] resize set 1100 900, move position center',
+  'for_window [app_id="org.gnome.Nautilus"] resize set 1100 900, move position center',
+  'for_window [app_id="plasma-systemmonitor"] resize set 1050 700, move position center',
+  'for_window [app_id="org.kde.plasma-systemmonitor"] resize set 1050 700, move position center',
+  'for_window [app_id="org.gnome.SystemMonitor"] resize set 1050 700, move position center',
+  'for_window [app_id="org.mozilla.firefox"] max_render_time 3',
+  'for_window [app_id="ghostty" app_id="floating_nmtui"] floating enable, resize set 750 450, move position center',
+  'for_window [app_id="ghostty" title="^floating_top$"] floating enable, resize set 1050 700, move position center',
+  'for_window [app_id="emacs" title="^jot-scratch$"] mark "jot_scratch", move scratchpad, scratchpad show, resize set 1000 700, move position center',
+  'for_window [app_id="sway-sys-info"] floating enable, border pixel 2, move position center',
+  'for_window [app_id="sway-mixer"] floating enable, border pixel 2, move position center',
+  'for_window [app_id="sway-audio-switcher"] floating enable, border pixel 2, move position center',
+  'for_window [app_id="sway-powermenu"] floating enable, border pixel 2, move position center',
+  'for_window [app_id="sway-wallpaper"] floating enable, border pixel 2, move position center',
+  'for_window [app_id="sway-calculator"] floating enable, border pixel 2, move position center',
+  'for_window [app_id="sway-net-info"] floating enable, border pixel 2, move position center',
+]
+
+[waybar]
+mode             = "auto_single"  # "auto_single" or "custom" with [[waybar.bars]]
+height           = 28
+position         = "top"
+modules_left     = ["sway/workspaces"]
+modules_center   = ["custom/spotify", "cffi/clock"]
+modules_right    = ["custom/recording", "tray", "custom/cpu", "temperature", "memory", "battery", "network", "pulseaudio", "custom/notification"]
+temp_hwmon_path  = ""             # empty = auto-detect k10temp/coretemp in /sys/class/hwmon
+temp_input       = "temp1_input"
+temp_critical    = 80
+battery_warning  = 25
+battery_critical = 10
+
+[ghostty]
+font_size          = 13
+window_width       = 165
+window_height      = 40
+window_padding_x   = 5
+window_padding_y   = 0
+adjust_cell_width  = -1
+adjust_cell_height = 1
+cursor_style       = "block"
+cursor_style_blink = false
+mouse_scroll_mult  = 4
+copy_on_select     = "clipboard"
+extra_raw          = ""
+
+[emacs]
+font_family      = "Typus Mono 92"
+font_height      = 130
+font_weight      = "light"
+au_themes_path   = "~/Dokumenty/GitHub/au-themes"
+default_theme    = "au-salina-night"
+fallback_theme   = "modus-vivendi"
+line_numbers     = "relative"     # "relative", "absolute", "none"
+disabled_modules = []             # e.g. ["mail"]
+extra_elisp      = ""
+
+[zathura]
+adjust_open      = "best-fit"
+zoom_min         = 10
+zoom_max         = 400
+zoom_step        = 5
+page_v_padding   = 10
+page_h_padding   = 10
+scroll_step      = 60
+scroll_overlap   = 0.15
+page_cache_size  = 40
+thumbnail_size   = 16777216
+render_loading   = false
+synctex_modifier = "alt"
+dbus_raise       = false
+extra_raw        = ""
+
+[zsh]
+extra_paths = []
+aliases     = {}
+env         = {}
+extra_raw   = ""
+
+[pipewire]
+enable_rules = []  # e.g. ["51-headphones-dt770.conf", "52-monitor-hdmi.conf"]
+
+[scripts]
+wallpapers = [
+  "~/Dokumenty/GitHub/dotfiles/wallpapers/ghibli-new.png",
+  "~/Dokumenty/GitHub/dotfiles/wallpapers/kayak.jpg",
+  "~/Dokumenty/GitHub/dotfiles/wallpapers/kayak-night.jpg",
+  "~/Dokumenty/GitHub/dotfiles/wallpapers/mountain.jpg",
+  "~/Dokumenty/GitHub/dotfiles/wallpapers/nightcity.jpg",
+  "~/Dokumenty/GitHub/dotfiles/wallpapers/night-city-night.jpg",
+  "~/Dokumenty/GitHub/dotfiles/wallpapers/room.png",
+]

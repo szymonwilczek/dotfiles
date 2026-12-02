@@ -60,3 +60,16 @@ emacs/.config/emacs/kanso/
 emacs/.config/emacs/gh-radar-cache.eld
 emacs/.config/emacs/projects.eld
 *~
+hosts/local.toml
+__pycache__/
+*.pyc
+sway/.config/sway/host.conf
+sway/.config/sway/local.conf
+sway/.config/sway/tiled_apps.host.list
+sway/.config/sway/wallpapers.host
+waybar/.config/waybar/config.host.jsonc
+ghostty/.config/ghostty/host.conf
+zathura/.config/zathura/host.conf
+emacs/.config/emacs/host.el
+zsh/.zshrc.host
+pipewire/.config/wireplumber/wireplumber.conf.d/99-host-*.conf

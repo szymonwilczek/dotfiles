@@ -1,0 +1,65 @@
+# Desktop profile (prometheus)
+
+[meta]
+primary_output = "DP-2"
+
+[apps]
+explorer    = "QT_QPA_PLATFORMTHEME=kde dolphin"
+taskmanager = "plasma-systemmonitor"
+qt_theme    = "kde"
+
+[sway]
+sync_kde_cursor = true
+
+[sway.audio]
+bind_scroll_lock = true
+bind_xf86_audio  = true
+bind_brightness  = false
+bind_vesktop     = true
+
+[[sway.outputs]]
+name       = "HDMI-A-1"
+mode       = "1920x1080@75Hz"
+pos        = "0 0"
+workspaces = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+[[sway.outputs]]
+name            = "DP-2"
+mode            = "1920x1080@179.821Hz"
+pos             = "1920 0"
+max_render_time = 2
+workspaces      = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+[[sway.outputs]]
+name       = "DP-1"
+mode       = "1600x900@77Hz"
+pos        = "3840 0"
+workspaces = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+[waybar]
+mode            = "custom"
+temp_hwmon_path = "/sys/devices/pci0000:00/0000:00:18.3/hwmon"
+
+[[waybar.bars]]
+output         = "DP-2"
+position       = "top"
+modules_left   = ["sway/workspaces"]
+modules_center = ["custom/spotify", "cffi/clock"]
+modules_right  = ["custom/recording", "tray", "custom/cpu", "temperature", "memory", "network", "pulseaudio", "custom/notification"]
+
+[[waybar.bars]]
+output         = "DP-1"
+position       = "top"
+modules_left   = ["sway/workspaces"]
+modules_center = []
+modules_right  = ["clock"]
+
+[[waybar.bars]]
+output         = "HDMI-A-1"
+position       = "bottom"
+modules_left   = ["sway/workspaces"]
+modules_center = []
+modules_right  = ["clock"]
+
+[pipewire]
+enable_rules = ["51-headphones-dt770.conf", "52-monitor-hdmi.conf"]

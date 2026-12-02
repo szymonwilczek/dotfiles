@@ -1,0 +1,144 @@
+"""Unit tests for hosts/apply.py."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import apply as hosts_apply
+
+
+class HostConfigTests(unittest.TestCase):
+    """Verify host merging, Sway/Waybar/Emacs/Zsh generation, and edge cases."""
+
+    def setUp(self) -> None:
+        self.repo_root = Path(__file__).resolve().parent.parent
+        self.tmp = Path(tempfile.mkdtemp(prefix="hosts-test-"))
+        shutil.copytree(self.repo_root / "hosts", self.tmp / "hosts")
+        (self.tmp / "pipewire" / "rules").mkdir(parents=True)
+        (self.tmp / "pipewire" / "rules" / "51-headphones-dt770.conf").write_text(
+            "# dt770\n", encoding="utf-8"
+        )
+        (self.tmp / "pipewire" / "rules" / "52-monitor-hdmi.conf").write_text(
+            "# hdmi\n", encoding="utf-8"
+        )
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_deep_merge_preserves_defaults_and_overrides_leaves(self) -> None:
+        base = {"a": {"x": 1, "y": 2}, "lst": [1, 2]}
+        over = {"a": {"y": 99}, "lst": [3]}
+        merged = hosts_apply.deep_merge(base, over)
+        self.assertEqual(merged, {"a": {"x": 1, "y": 99}, "lst": [3]})
+        self.assertEqual(base["a"]["y"], 2)
+
+    def test_unknown_host_falls_back_cleanly_to_default(self) -> None:
+        host, changed = hosts_apply.apply_host(self.tmp, host="unknown-box.example.com")
+        self.assertEqual(host, "unknown-box")
+        self.assertTrue(changed)
+        sway_conf = (self.tmp / "sway/.config/sway/host.conf").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("input type:touchpad", sway_conf)
+        self.assertIn("open-explorer.sh", sway_conf)
+        self.assertIn("open-taskmanager.sh", sway_conf)
+        self.assertNotIn("kwriteconfig6", sway_conf)
+        self.assertNotIn("Scroll_Lock", sway_conf)
+
+    def test_prometheus_profile_matches_desktop_outputs_and_bars(self) -> None:
+        hosts_apply.apply_host(self.tmp, host="prometheus")
+        sway_conf = (self.tmp / "sway/.config/sway/host.conf").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("output DP-2 mode 1920x1080@179.821Hz pos 1920 0", sway_conf)
+        self.assertIn("output DP-2 max_render_time 2", sway_conf)
+        self.assertIn('workspace "HDMI-A-1:1" output HDMI-A-1', sway_conf)
+        self.assertIn("kwriteconfig6", sway_conf)
+        self.assertIn("bindsym Scroll_Lock", sway_conf)
+
+        wb = json.loads(
+            (self.tmp / "waybar/.config/waybar/config.host.jsonc").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual([b["output"] for b in wb], ["DP-2", "DP-1", "HDMI-A-1"])
+        self.assertEqual(wb[2]["position"], "bottom")
+        self.assertEqual(
+            wb[0]["temperature"]["hwmon-path-abs"],
+            "/sys/devices/pci0000:00/0000:00:18.3/hwmon",
+        )
+
+        wp_dir = self.tmp / "pipewire/.config/wireplumber/wireplumber.conf.d"
+        self.assertTrue((wp_dir / "99-host-51-headphones-dt770.conf").is_file())
+        self.assertTrue((wp_dir / "99-host-52-monitor-hdmi.conf").is_file())
+
+    def test_dionisus_profile_and_wireplumber_cleanup(self) -> None:
+        hosts_apply.apply_host(self.tmp, host="prometheus")
+        hosts_apply.apply_host(self.tmp, host="dionisus")
+
+        sway_conf = (self.tmp / "sway/.config/sway/host.conf").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("output eDP-1 mode 1920x1080 pos 0 0 scale 1.0", sway_conf)
+        self.assertIn(
+            "bindswitch --reload --locked lid:on exec systemctl suspend", sway_conf
+        )
+        self.assertIn("XF86MonBrightnessUp", sway_conf)
+        self.assertNotIn("kwriteconfig6", sway_conf)
+        self.assertNotIn("Scroll_Lock", sway_conf)
+
+        wb = json.loads(
+            (self.tmp / "waybar/.config/waybar/config.host.jsonc").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(len(wb), 1)
+        self.assertNotIn("output", wb[0])
+        self.assertIn("battery", wb[0])
+        self.assertEqual(wb[0]["sway/workspaces"]["format-icons"]["eDP-1:1"], "1")
+
+        # Switching from prometheus to dionisus must remove desktop WirePlumber rules.
+        wp_dir = self.tmp / "pipewire/.config/wireplumber/wireplumber.conf.d"
+        self.assertEqual(list(wp_dir.glob("99-host-*.conf")), [])
+
+    def test_bind_override_and_disable_plus_local_toml(self) -> None:
+        (self.tmp / "hosts/local.toml").write_text(
+            '[sway.binds]\n"$mod+q" = ""\n"$mod+g" = "exec echo custom"\n',
+            encoding="utf-8",
+        )
+        hosts_apply.apply_host(self.tmp, host="dionisus")
+        sway_conf = (self.tmp / "sway/.config/sway/host.conf").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("bindsym $mod+q ", sway_conf)
+        self.assertIn("bindsym $mod+g exec echo custom", sway_conf)
+
+    def test_idempotency_and_hwmon_autodetect(self) -> None:
+        hwmon = self.tmp / "hwmon"
+        (hwmon / "hwmon5").mkdir(parents=True)
+        (hwmon / "hwmon5/name").write_text("coretemp\n", encoding="utf-8")
+        (hwmon / "hwmon5/temp1_input").write_text("45000\n", encoding="utf-8")
+        drm = self.tmp / "drm"
+        (drm / "card1-eDP-1").mkdir(parents=True)
+        (drm / "card1-eDP-1/status").write_text("connected\n", encoding="utf-8")
+
+        _, cfg = hosts_apply.load_host_config(self.tmp, "dionisus")
+        wb = json.loads(
+            hosts_apply.render_waybar_config(cfg, hwmon_root=hwmon, drm_root=drm)
+        )
+        self.assertEqual(
+            wb[0]["temperature"]["hwmon-path"], str(hwmon / "hwmon5/temp1_input")
+        )
+
+        _, first = hosts_apply.apply_host(self.tmp, host="dionisus")
+        self.assertTrue(first)
+        _, second = hosts_apply.apply_host(self.tmp, host="dionisus")
+        self.assertEqual(second, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
