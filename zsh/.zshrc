@@ -30,8 +30,8 @@ alias ll='lsd -al --group-dirs first'
 alias lg='lazygit'
 alias zathura='zathura --fork'
 alias n='nvim'
-alias nvim-dev="VIMRUNTIME=/home/wolfie/Dokumenty/GitHub/neovim/runtime /home/wolfie/Dokumenty/GitHub/neovim/build/bin/nvim"
-alias nd="VIMRUNTIME=/home/wolfie/Dokumenty/GitHub/neovim/runtime /home/wolfie/Dokumenty/GitHub/neovim/build/bin/nvim"
+alias nvim-dev="VIMRUNTIME=$HOME/Dokumenty/GitHub/neovim/runtime $HOME/Dokumenty/GitHub/neovim/build/bin/nvim"
+alias nd="VIMRUNTIME=$HOME/Dokumenty/GitHub/neovim/runtime $HOME/Dokumenty/GitHub/neovim/build/bin/nvim"
 alias f='fzf'
 alias emacs='emacs --init-directory=~/.config/emacs'
 
@@ -133,13 +133,12 @@ export PATH=~/.npm-global/bin:$PATH
 export TMUX_TMPDIR=$XDG_RUNTIME_DIR
 export PATH="$PATH:$HOME/.config/emacs/bin"
 export PATH="$HOME/.local/bin:$PATH"
-export PATH="/home/wolfie/.local/bin:$PATH"
 export PATH=$PATH:$HOME/go/bin
 export PATH=$PATH:$HOME/.cargo/bin
 export GPG_TTY=$(tty)
-export QT_QPA_PLATFORMTHEME=kde
 
-# Machine-local overrides
+# Host profile and machine-local overrides
+[[ -f ~/.zshrc.host ]] && source ~/.zshrc.host
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
 
 ################
