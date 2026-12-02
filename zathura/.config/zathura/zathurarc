@@ -32,11 +32,10 @@ set statusbar-h-padding 10
 set statusbar-v-padding 4
 set selection-notification false
 
-# Ascetic high-contrast invert settings
+# Theme & colors (managed by dotfiles/theme/colors.sh)
+include theme.conf
 set recolor-keephue false
 set recolor-reverse-video false
-set recolor-lightcolor "#000000"
-set recolor-darkcolor "#ffffff"
 
 map i recolor
 map <C-i> recolor
