@@ -177,9 +177,9 @@ def render_sway_host_conf(host: str, cfg: dict[str, Any]) -> str:
 
     lines.extend(
         [
-            "exec sh -c 'command -v cliphist >/dev/null 2>&1 && exec wl-paste --watch cliphist store'",
-            'exec sh -c \'if [ -x "$HOME/.cargo/bin/wl-clip-persist" ]; then exec "$HOME/.cargo/bin/wl-clip-persist" --clipboard regular; elif command -v wl-clip-persist >/dev/null 2>&1; then exec wl-clip-persist --clipboard regular; fi\'',
-            "exec sh -c 'command -v swayosd-server >/dev/null 2>&1 && exec swayosd-server'",
+            "exec command -v cliphist >/dev/null 2>&1 && exec wl-paste --watch cliphist store",
+            'exec if [ -x "$HOME/.cargo/bin/wl-clip-persist" ]; then exec "$HOME/.cargo/bin/wl-clip-persist" --clipboard regular; elif command -v wl-clip-persist >/dev/null 2>&1; then exec wl-clip-persist --clipboard regular; fi',
+            "exec command -v swayosd-server >/dev/null 2>&1 && exec swayosd-server",
         ]
     )
 
@@ -196,17 +196,16 @@ def render_sway_host_conf(host: str, cfg: dict[str, Any]) -> str:
         if before_sleep:
             idle_parts.append(f"before-sleep '{before_sleep}'")
         lines.append(
-            "exec sh -c 'command -v swayidle >/dev/null 2>&1 && exec swayidle -w "
+            "exec command -v swayidle >/dev/null 2>&1 && exec swayidle -w "
             + " ".join(idle_parts)
-            + "'"
         )
 
     if idle.get("pipewire_inhibit", True):
         lines.append(
-            'exec sh -c \'if [ -x "$HOME/.cargo/bin/wayland-pipewire-idle-inhibit" ]; then '
+            'exec if [ -x "$HOME/.cargo/bin/wayland-pipewire-idle-inhibit" ]; then '
             'exec "$HOME/.cargo/bin/wayland-pipewire-idle-inhibit"; '
             "elif command -v wayland-pipewire-idle-inhibit >/dev/null 2>&1; then "
-            "exec wayland-pipewire-idle-inhibit; fi'"
+            "exec wayland-pipewire-idle-inhibit; fi"
         )
 
     lines.append("exec ~/.config/sway/scripts/sh/workspace-init.sh")
@@ -241,14 +240,14 @@ def render_sway_host_conf(host: str, cfg: dict[str, Any]) -> str:
             "",
             "### Seat & Cursor",
             f"seat * xcursor_theme {cursor_theme} {cursor_size}",
-            f"exec_always sh -c 'command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface cursor-theme \"{cursor_theme}\" && gsettings set org.gnome.desktop.interface cursor-size {cursor_size}'",
+            f'exec_always command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface cursor-theme "{cursor_theme}" && gsettings set org.gnome.desktop.interface cursor-size {cursor_size}',
         ]
     )
     if sway.get("sync_kde_cursor", False):
         lines.append(
-            f"exec_always sh -c 'command -v kwriteconfig6 >/dev/null 2>&1 && "
+            f"exec_always command -v kwriteconfig6 >/dev/null 2>&1 && "
             f"kwriteconfig6 --notify --file kcminputrc --group Mouse --key cursorTheme {cursor_theme} && "
-            f"kwriteconfig6 --notify --file kcminputrc --group Mouse --key cursorSize {cursor_size}'"
+            f"kwriteconfig6 --notify --file kcminputrc --group Mouse --key cursorSize {cursor_size}"
         )
 
     lines.extend(
