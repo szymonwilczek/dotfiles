@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -138,6 +141,27 @@ class HostConfigTests(unittest.TestCase):
         self.assertTrue(first)
         _, second = hosts_apply.apply_host(self.tmp, host="dionisus")
         self.assertEqual(second, [])
+
+    def test_waybar_output_deterministic_across_hash_seeds(self) -> None:
+        script = (
+            f"import sys; sys.path.insert(0, {str(self.tmp / 'hosts')!r}); "
+            f"import apply; from pathlib import Path; "
+            f"_, cfg = apply.load_host_config(Path({str(self.tmp)!r}), 'prometheus'); "
+            f"sys.stdout.write(apply.render_waybar_config(cfg))"
+        )
+        renders = []
+        for seed in ("1", "42", "999"):
+            env = {**os.environ, "PYTHONHASHSEED": seed}
+            res = subprocess.run(
+                [sys.executable, "-c", script],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            renders.append(res.stdout)
+        self.assertEqual(renders[0], renders[1])
+        self.assertEqual(renders[1], renders[2])
 
 
 if __name__ == "__main__":

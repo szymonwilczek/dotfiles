@@ -512,6 +512,16 @@ def build_waybar_modules(
     }
 
 
+def _attach_used_modules(bar: dict[str, Any], modules: dict[str, Any]) -> None:
+    """Attach referenced module definitions to BAR in deterministic list order."""
+    ordered_names = dict.fromkeys(
+        bar["modules-left"] + bar["modules-center"] + bar["modules-right"]
+    )
+    for mod_name in ordered_names:
+        if mod_name in modules:
+            bar[mod_name] = modules[mod_name]
+
+
 def render_waybar_config(
     cfg: dict[str, Any],
     hwmon_root: Path = Path("/sys/class/hwmon"),
@@ -551,12 +561,7 @@ def render_waybar_config(
                 "modules-center": bar_spec.get("modules_center", []),
                 "modules-right": bar_spec.get("modules_right", []),
             }
-            used = set(
-                bar["modules-left"] + bar["modules-center"] + bar["modules-right"]
-            )
-            for mod_name in used:
-                if mod_name in modules:
-                    bar[mod_name] = modules[mod_name]
+            _attach_used_modules(bar, modules)
             bars.append(bar)
     else:
         left = wb.get("modules_left", ["sway/workspaces"])
@@ -591,9 +596,7 @@ def render_waybar_config(
             "modules-center": center,
             "modules-right": right,
         }
-        for mod_name in set(left + center + right):
-            if mod_name in modules:
-                bar[mod_name] = modules[mod_name]
+        _attach_used_modules(bar, modules)
         bars.append(bar)
 
     return json.dumps(bars, indent=2, ensure_ascii=False) + "\n"
