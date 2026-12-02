@@ -113,29 +113,58 @@ static void read_str(const char *path, char *buf, size_t sz)
 	g_strstrip(buf);
 }
 
+static void pick_fallback_iface(char *iface, size_t isz)
+{
+	DIR *d = opendir("/sys/class/net");
+	if (!d)
+		return;
+	char secondary[32] = "";
+	struct dirent *e;
+	while ((e = readdir(d))) {
+		if (e->d_name[0] == '.' || !strcmp(e->d_name, "lo"))
+			continue;
+		if (!strncmp(e->d_name, "tailscale", 9) ||
+		    !strncmp(e->d_name, "tun", 3) ||
+		    !strncmp(e->d_name, "virbr", 5) ||
+		    !strncmp(e->d_name, "docker", 6) ||
+		    !strncmp(e->d_name, "veth", 4)) {
+			if (!secondary[0])
+				g_strlcpy(secondary, e->d_name,
+					  sizeof(secondary));
+			continue;
+		}
+		g_strlcpy(iface, e->d_name, isz);
+		break;
+	}
+	closedir(d);
+	if (!iface[0] && secondary[0])
+		g_strlcpy(iface, secondary, isz);
+}
+
 static void find_default_route(char *iface, size_t isz, char *gw, size_t gsz)
 {
 	iface[0] = '\0';
 	gw[0] = '\0';
 	FILE *f = fopen("/proc/net/route", "r");
-	if (!f)
-		return;
-	char line[256];
-	while (fgets(line, sizeof(line), f)) {
-		char dev[32];
-		unsigned long dest = 0, gaddr = 0;
-		if (sscanf(line, "%31s %lx %lx", dev, &dest, &gaddr) == 3) {
-			if (dest == 0) { // default route
-				g_strlcpy(iface, dev, isz);
-				struct in_addr in = { .s_addr = gaddr };
-				g_strlcpy(gw, inet_ntoa(in), gsz);
-				break;
+	if (f) {
+		char line[256];
+		while (fgets(line, sizeof(line), f)) {
+			char dev[32];
+			unsigned long dest = 0, gaddr = 0;
+			if (sscanf(line, "%31s %lx %lx", dev, &dest, &gaddr) ==
+			    3) {
+				if (dest == 0) { // default route
+					g_strlcpy(iface, dev, isz);
+					struct in_addr in = { .s_addr = gaddr };
+					g_strlcpy(gw, inet_ntoa(in), gsz);
+					break;
+				}
 			}
 		}
+		fclose(f);
 	}
-	fclose(f);
 	if (!iface[0])
-		g_strlcpy(iface, "enp42s0", isz);
+		pick_fallback_iface(iface, isz);
 }
 
 static void find_ips(NetApp *app)

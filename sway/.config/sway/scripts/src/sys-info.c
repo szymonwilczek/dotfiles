@@ -51,6 +51,15 @@ static void read_line(const char *path, char *buf, size_t len)
 	g_strstrip(buf);
 }
 
+static int has_hwmon_file(const char *dir, const char *file)
+{
+	if (!dir[0])
+		return 0;
+	char path[340];
+	snprintf(path, sizeof(path), "%s/%s", dir, file);
+	return access(path, R_OK) == 0;
+}
+
 static void find_hwmons(App *app)
 {
 	DIR *d = opendir("/sys/class/hwmon");
@@ -67,7 +76,10 @@ static void find_hwmons(App *app)
 		if (!strcmp(name, "k10temp") || !strcmp(name, "coretemp"))
 			snprintf(app->cpu_hwmon, sizeof(app->cpu_hwmon), "%s",
 				 dir);
-		else if (!strcmp(name, "amdgpu"))
+		else if (!strcmp(name, "amdgpu") ||
+			 (!app->gpu_hwmon[0] &&
+			  (!strcmp(name, "i915") || !strcmp(name, "xe") ||
+			   !strcmp(name, "nouveau"))))
 			snprintf(app->gpu_hwmon, sizeof(app->gpu_hwmon), "%s",
 				 dir);
 		else if (!strcmp(name, "nvme"))
@@ -75,6 +87,27 @@ static void find_hwmons(App *app)
 				 dir);
 	}
 	closedir(d);
+}
+
+static void disk_model(char *buf, size_t len)
+{
+	DIR *d = opendir("/sys/class/nvme");
+	if (d) {
+		struct dirent *e;
+		while ((e = readdir(d))) {
+			if (e->d_name[0] == '.')
+				continue;
+			char path[320];
+			snprintf(path, sizeof(path), "/sys/class/nvme/%s/model",
+				 e->d_name);
+			read_line(path, buf, len);
+			if (buf[0])
+				break;
+		}
+		closedir(d);
+	}
+	if (!buf[0])
+		snprintf(buf, len, "/");
 }
 
 static void cpu_name(char *buf, size_t len)
@@ -147,6 +180,8 @@ static double cpu_load(App *app)
 
 static void set_row(Row *row, double fraction, const char *fmt, ...)
 {
+	if (!row->bar || !row->value)
+		return;
 	fraction = CLAMP(fraction, 0, 1);
 	gtk_level_bar_set_value(GTK_LEVEL_BAR(row->bar), fraction);
 
@@ -230,17 +265,24 @@ static gboolean update(gpointer data)
 	set_temp(&app->gpu_junction, app->gpu_hwmon, 2, 110);
 	set_temp(&app->gpu_mem, app->gpu_hwmon, 3, 105);
 	if (app->gpu_hwmon[0]) {
-		long rpm = read_long(app->gpu_hwmon, "fan1_input", 0);
-		long rpm_max = read_long(app->gpu_hwmon, "fan1_max", 0);
-		set_row(&app->gpu_fan, rpm_max ? (double)rpm / rpm_max : 0,
-			"%ld obr/min", rpm);
+		if (app->gpu_fan.bar) {
+			long rpm = read_long(app->gpu_hwmon, "fan1_input", 0);
+			long rpm_max = read_long(app->gpu_hwmon, "fan1_max", 0);
+			set_row(&app->gpu_fan,
+				rpm_max ? (double)rpm / rpm_max : 0,
+				"%ld obr/min", rpm);
+		}
 
-		long uw = read_long(app->gpu_hwmon, "power1_average", -1);
-		if (uw < 0)
-			uw = read_long(app->gpu_hwmon, "power1_input", 0);
-		long cap = read_long(app->gpu_hwmon, "power1_cap", 0);
-		set_row(&app->gpu_power, cap ? (double)uw / cap : 0, "%.0f W",
-			uw / 1e6);
+		if (app->gpu_power.bar) {
+			long uw =
+				read_long(app->gpu_hwmon, "power1_average", -1);
+			if (uw < 0)
+				uw = read_long(app->gpu_hwmon, "power1_input",
+					       0);
+			long cap = read_long(app->gpu_hwmon, "power1_cap", 0);
+			set_row(&app->gpu_power, cap ? (double)uw / cap : 0,
+				"%.0f W", uw / 1e6);
+		}
 	}
 
 	update_memory(app);
@@ -355,9 +397,7 @@ int main(int argc, char *argv[])
 		fclose(f);
 	}
 	snprintf(ram, sizeof(ram), "%.0f GB", mem_kb * 1024.0 / GIB);
-	read_line("/sys/class/nvme/nvme0/model", disk, sizeof(disk));
-	if (!disk[0])
-		snprintf(disk, sizeof(disk), "/");
+	disk_model(disk, sizeof(disk));
 
 	struct utsname un;
 	char cpu_hdr[256];
@@ -371,19 +411,33 @@ int main(int argc, char *argv[])
 	app.loadavg = row(rows, "LOAD 1M");
 	app.cpu_temp = row(rows, "TEMP CPU");
 
-	rows = section(box, "GPU", gpu);
-	app.gpu_edge = row(rows, "CORE");
-	app.gpu_junction = row(rows, "HOTSPOT");
-	app.gpu_mem = row(rows, "VRAM");
-	app.gpu_fan = row(rows, "WENTYLATOR");
-	app.gpu_power = row(rows, "POWER");
+	if (has_hwmon_file(app.gpu_hwmon, "temp1_input") ||
+	    has_hwmon_file(app.gpu_hwmon, "fan1_input") ||
+	    has_hwmon_file(app.gpu_hwmon, "power1_average") ||
+	    has_hwmon_file(app.gpu_hwmon, "power1_input")) {
+		rows = section(box, "GPU", gpu);
+		if (has_hwmon_file(app.gpu_hwmon, "temp1_input"))
+			app.gpu_edge = row(rows, "CORE");
+		if (has_hwmon_file(app.gpu_hwmon, "temp2_input"))
+			app.gpu_junction = row(rows, "HOTSPOT");
+		if (has_hwmon_file(app.gpu_hwmon, "temp3_input"))
+			app.gpu_mem = row(rows, "VRAM");
+		if (has_hwmon_file(app.gpu_hwmon, "fan1_input"))
+			app.gpu_fan = row(rows, "WENTYLATOR");
+		if (has_hwmon_file(app.gpu_hwmon, "power1_average") ||
+		    has_hwmon_file(app.gpu_hwmon, "power1_input"))
+			app.gpu_power = row(rows, "POWER");
+	} else {
+		section(box, "GPU", gpu);
+	}
 
 	rows = section(box, "MEMORY", ram);
 	app.ram = row(rows, "RAM");
 
 	rows = section(box, "DYSK", disk);
 	app.disk = row(rows, "USED");
-	app.nvme_temp = row(rows, "TEMP NVME");
+	if (has_hwmon_file(app.nvme_hwmon, "temp1_input"))
+		app.nvme_temp = row(rows, "TEMP NVME");
 
 	gtk_container_add(GTK_CONTAINER(window), box);
 	update(&app);
