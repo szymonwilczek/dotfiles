@@ -138,7 +138,10 @@ export PATH=$PATH:$HOME/.cargo/bin
 export GPG_TTY=$(tty)
 
 # Host profile and machine-local overrides
-[[ -f ~/.zshrc.host ]] && source ~/.zshrc.host
+_zsh_host_file="${${(%):-%x}:A:h}/.zshrc.host"
+[[ -f "$_zsh_host_file" ]] || _zsh_host_file=~/.zshrc.host
+[[ -f "$_zsh_host_file" ]] && source "$_zsh_host_file"
+unset _zsh_host_file
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
 
 ################
