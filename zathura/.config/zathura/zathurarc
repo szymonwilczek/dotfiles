@@ -1,6 +1,8 @@
 set database "sqlite"
 set selection-clipboard "clipboard"
 set synctex true
+set synctex-edit-modifier "alt"
+set synctex-editor-command "sh -c 'exec \"$HOME/.config/emacs/scripts/zathura-synctex.sh\" \"$@\"' sh \"%{input}\" %{line} %{column}"
 set dbus-raise-window false
 
 set adjust-open "best-fit"
