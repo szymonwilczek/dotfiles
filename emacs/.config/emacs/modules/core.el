@@ -203,10 +203,6 @@
       which-key-idle-secondary-delay 0.05
       which-key-add-column-padding 1)
 
-;; PDF viewer settings
-(setq doc-view-resolution 180
-      doc-view-continuous t)
-
 ;; AI agent buffers
 (defvar-local my/agent-buffer-p nil
   "Non-nil when current buffer is an AI agent terminal.")

@@ -241,10 +241,40 @@ Only writing the .tex file blocks Emacs, latexmk runs in the background."
   (save-buffer)
   (my/org-compile-and-view (expand-file-name (org-latex-export-to-latex))))
 
+(use-package pdf-tools
+  :ensure t
+  :defer t
+  :init
+  (pdf-loader-install t)
+  :config
+  (setq-default pdf-view-display-size 'fit-width))
+
+(defun my/org-view-pdf-file (pdf-file)
+  "Open or focus PDF-FILE in a right split window inside Emacs."
+  (let* ((pdf-buffer (or (find-buffer-visiting pdf-file)
+                         (find-file-noselect pdf-file)))
+         (win (get-buffer-window pdf-buffer)))
+    (with-current-buffer pdf-buffer
+      (unless (derived-mode-p 'pdf-view-mode)
+        (pdf-view-mode))
+      (auto-revert-mode 1))
+    (if win
+        (select-window win)
+      (let ((new-win (split-window-right)))
+        (set-window-buffer new-win pdf-buffer)
+        (select-window new-win)))))
+
+(defun my/org-quit-pdf ()
+  "Close Org PDF viewer and delete the split window if multiple windows exist."
+  (interactive)
+  (if (> (count-windows) 1)
+      (delete-window)
+    (kill-current-buffer)))
+
 (defun my/org-compile-and-view (tex-file)
   "Compile TEX-FILE exported from Org and view its PDF in a right split."
   (let ((pdf-file (concat (file-name-sans-extension tex-file) ".pdf")))
-    (my/latex-compile-file tex-file (lambda () (my/latex-view-pdf-file pdf-file)))))
+    (my/latex-compile-file tex-file (lambda () (my/org-view-pdf-file pdf-file)))))
 
 
 (use-package ox-beamer
@@ -313,6 +343,17 @@ Only writing the .tex file blocks Emacs, latexmk runs in the background."
 (with-eval-after-load 'pdf-view
   (with-eval-after-load 'evil
     (evil-define-key 'normal pdf-view-mode-map
+      "j" #'pdf-view-next-line-or-next-page
+      "k" #'pdf-view-previous-line-or-previous-page
+      "J" #'pdf-view-next-page-command
+      "K" #'pdf-view-previous-page-command
+      "d" #'pdf-view-scroll-up-or-next-page
+      "u" #'pdf-view-scroll-down-or-previous-page
+      "+" #'pdf-view-enlarge
+      "=" #'pdf-view-enlarge
+      "-" #'pdf-view-shrink
+      "r" #'revert-buffer
+      "q" #'my/org-quit-pdf
       "f" #'my/presentation-toggle-fullscreen)))
 
 (require 'org-keybindings)

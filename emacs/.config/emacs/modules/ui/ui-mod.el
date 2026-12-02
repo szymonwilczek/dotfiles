@@ -44,8 +44,7 @@
   (setq-local display-line-numbers nil)
   (display-line-numbers-mode -1))
 
-(dolist (hook '(doc-view-mode-hook
-                pdf-view-mode-hook
+(dolist (hook '(pdf-view-mode-hook
                 image-mode-hook
                 ghostel-mode-hook))
   (add-hook hook #'my/disable-line-numbers))

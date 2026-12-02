@@ -1,24 +1,4 @@
-;;; LaTeX compilation and in-Emacs PDF viewer -*- lexical-binding: t; -*-
-
-(use-package doc-view
-  :ensure nil
-  :defer t
-  :config
-  (setq doc-view-resolution 180)
-  (setq doc-view-continuous t))
-
-(use-package pdf-tools
-  :ensure t
-  :defer t
-  :init
-  (pdf-loader-install t)
-  :config
-  (setq-default pdf-view-display-size 'fit-width)
-  (setq pdf-sync-forward-display-action
-        '((display-buffer-reuse-window display-buffer-in-direction)
-          (direction . right)
-          (window-width . 0.5))))
-
+;;; LaTeX compilation and SyncTeX integration -*- lexical-binding: t; -*-
 
 (defun my/latex--master-p (file)
   "Return non-nil if FILE contains a \\begin{document} line."
@@ -168,41 +148,6 @@ with \\begin{document} (main.tex first) provides it."
         (forward-line (1- line))
         (ignore-errors (recenter))
         (message "❌ [%d/%d] Line %d: %s" (1+ idx) count line msg)))))
-
-(defun my/latex-view-pdf ()
-  "Open or focus the compiled PDF in a right split window inside Emacs."
-  (interactive)
-  (let ((pdf-file (my/latex-get-pdf-file)))
-    (if (not (and pdf-file (file-exists-p pdf-file)))
-        (message "No PDF found. Compile first with SPC l a")
-      (my/latex-view-pdf-file pdf-file))))
-
-(defun my/latex-view-pdf-file (pdf-file)
-  "Open or focus PDF-FILE in a right split window inside Emacs."
-  (let* ((pdf-buffer (or (find-buffer-visiting pdf-file)
-                         (find-file-noselect pdf-file)))
-         (win (get-buffer-window pdf-buffer)))
-    (with-current-buffer pdf-buffer
-      (unless (derived-mode-p 'pdf-view-mode)
-        (pdf-view-mode))
-      (auto-revert-mode 1))
-    (if win
-        (select-window win)
-      (let ((new-win (split-window-right)))
-        (set-window-buffer new-win pdf-buffer)
-        (select-window new-win)))))
-
-(defun my/latex-compile-and-view ()
-  "Compile document and open PDF in right split once compilation finishes."
-  (interactive)
-  (my/latex-compile #'my/latex-view-pdf))
-
-(defun my/latex-quit-pdf ()
-  "Close PDF viewer and delete the split window if multiple windows exist."
-  (interactive)
-  (if (> (count-windows) 1)
-      (delete-window)
-    (kill-current-buffer)))
 
 (require 'latex-keys)
 
