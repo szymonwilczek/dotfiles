@@ -179,6 +179,7 @@ mirror_script   = "~/.config/sway/scripts/sh/mirror-external.sh"
 [waybar]
 mode                       = "auto_single"  # "auto_single" or "custom" with [[waybar.bars]]
 height                     = 28
+font_size                  = 16
 position                   = "top"
 modules_left               = ["sway/workspaces"]
 modules_center             = ["custom/spotify", "cffi/clock"]
@@ -195,6 +196,12 @@ pulseaudio_on_click_right  = "~/.config/sway/scripts/sh/modal.sh pipewire-mixer"
 pulseaudio_on_click_middle = "pactl set-sink-mute @DEFAULT_SINK@ toggle"
 pulseaudio_on_scroll_up    = ""
 pulseaudio_on_scroll_down  = ""
+
+[fuzzel]
+font        = ""
+dpi_aware   = ""
+line_height = 0
+extra_raw   = ""
 
 [ghostty]
 font_size          = 13

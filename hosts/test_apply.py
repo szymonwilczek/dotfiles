@@ -99,6 +99,10 @@ class HostConfigTests(unittest.TestCase):
         self.assertIn("GTK_USE_PORTAL=1", sway_conf)
         zshrc_host = (self.tmp / "zsh/.zshrc.host").read_text(encoding="utf-8")
         self.assertIn('export GTK_USE_PORTAL="1"', zshrc_host)
+        waybar_css = (self.tmp / "waybar/.config/waybar/host.css").read_text(encoding="utf-8")
+        self.assertIn("font-size: 16px;", waybar_css)
+        fuzzel_ini = (self.tmp / "fuzzel/.config/fuzzel/host.ini").read_text(encoding="utf-8")
+        self.assertNotIn("[main]", fuzzel_ini)
 
     def test_dionisus_profile_and_wireplumber_cleanup(self) -> None:
         hosts_apply.apply_host(self.tmp, host="prometheus")
@@ -158,6 +162,7 @@ class HostConfigTests(unittest.TestCase):
         )
         self.assertEqual(len(wb), 1)
         self.assertNotIn("output", wb[0])
+        self.assertEqual(wb[0]["height"], 32)
         self.assertIn("battery", wb[0])
         self.assertIn("power-profiles-daemon", wb[0])
         self.assertEqual(wb[0]["sway/workspaces"]["format-icons"]["eDP-1:1"], "1")
@@ -173,6 +178,16 @@ class HostConfigTests(unittest.TestCase):
         self.assertTrue(
             wb[0]["pulseaudio"]["on-scroll-down"].endswith("media-osd.sh vol-down 5")
         )
+
+        waybar_css = (self.tmp / "waybar/.config/waybar/host.css").read_text(encoding="utf-8")
+        self.assertIn("font-size: 19px;", waybar_css)
+        ghostty_conf = (self.tmp / "ghostty/.config/ghostty/host.conf").read_text(encoding="utf-8")
+        self.assertIn("font-size = 14", ghostty_conf)
+        emacs_el = (self.tmp / "emacs/.config/emacs/host.el").read_text(encoding="utf-8")
+        self.assertIn("my/host-font-height 145", emacs_el)
+        fuzzel_ini = (self.tmp / "fuzzel/.config/fuzzel/host.ini").read_text(encoding="utf-8")
+        self.assertIn("dpi-aware=no", fuzzel_ini)
+        self.assertIn("Typus Mono 95:size=11", fuzzel_ini)
 
         # Switching from prometheus to dionisus must remove desktop WirePlumber rules.
         wp_dir = self.tmp / "pipewire/.config/wireplumber/wireplumber.conf.d"

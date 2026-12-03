@@ -55,6 +55,8 @@ workspaces = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 [waybar]
 mode                       = "auto_single"
+height                     = 32
+font_size                  = 19
 modules_right              = ["custom/recording", "tray", "custom/cpu", "temperature", "memory", "power-profiles-daemon", "battery", "network", "pulseaudio", "custom/notification"]
 network_on_click_right     = "env XDG_CURRENT_DESKTOP=GNOME gnome-control-center wifi"
 pulseaudio_on_click        = "~/.config/sway/scripts/sh/media-osd.sh vol-mute"
@@ -63,11 +65,16 @@ pulseaudio_on_click_middle = "~/.config/sway/scripts/sh/modal.sh audio-switcher"
 pulseaudio_on_scroll_up    = "~/.config/sway/scripts/sh/media-osd.sh vol-up 5"
 pulseaudio_on_scroll_down  = "~/.config/sway/scripts/sh/media-osd.sh vol-down 5"
 
+[fuzzel]
+dpi_aware   = "no"
+font        = "Typus Mono 95:size=11,JetBrainsMono Nerd Font:size=11"
+line_height = 22
+
 [ghostty]
-font_size = 12
+font_size = 14
 
 [emacs]
-font_height = 120
+font_height = 145
 
 [pipewire]
 enable_rules = []

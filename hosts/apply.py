@@ -780,6 +780,42 @@ def render_waybar_config(
     return json.dumps(bars, indent=2, ensure_ascii=False) + "\n"
 
 
+def render_waybar_host_css(host: str, cfg: dict[str, Any]) -> str:
+    """Render waybar/.config/waybar/host.css with per-host font size."""
+    wb = cfg.get("waybar", {})
+    font_size = int(wb.get("font_size", 16))
+    return (
+        f"/* Generated automatically by hosts/apply.py for host '{host}' - DO NOT EDIT MANUALLY */\n"
+        "* {\n"
+        f"  font-size: {font_size}px;\n"
+        "}\n"
+    )
+
+
+def render_fuzzel_host_ini(host: str, cfg: dict[str, Any]) -> str:
+    """Render fuzzel/.config/fuzzel/host.ini with optional per-host overrides."""
+    fz = cfg.get("fuzzel", {})
+    lines = [
+        f"# Generated automatically by hosts/apply.py for host '{host}' - DO NOT EDIT MANUALLY"
+    ]
+    body: list[str] = []
+    font = str(fz.get("font", "")).strip()
+    if font:
+        body.append(f"font={font}")
+    dpi_aware = str(fz.get("dpi_aware", "")).strip()
+    if dpi_aware:
+        body.append(f"dpi-aware={dpi_aware}")
+    line_height = int(fz.get("line_height", 0) or 0)
+    if line_height > 0:
+        body.append(f"line-height={line_height}")
+    extra = str(fz.get("extra_raw", "")).strip()
+    if extra:
+        body.append(extra)
+    if body:
+        lines.extend(["", "[main]", *body])
+    return "\n".join(lines) + "\n"
+
+
 def render_ghostty_host_conf(host: str, cfg: dict[str, Any]) -> str:
     """Render ghostty/.config/ghostty/host.conf."""
     g = cfg.get("ghostty", {})
@@ -985,6 +1021,12 @@ def apply_host(
         ),
         repo_root / "waybar/.config/waybar/config.host.jsonc": render_waybar_config(
             cfg
+        ),
+        repo_root / "waybar/.config/waybar/host.css": render_waybar_host_css(
+            target_host, cfg
+        ),
+        repo_root / "fuzzel/.config/fuzzel/host.ini": render_fuzzel_host_ini(
+            target_host, cfg
         ),
         repo_root / "ghostty/.config/ghostty/host.conf": render_ghostty_host_conf(
             target_host, cfg

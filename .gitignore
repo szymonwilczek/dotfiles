@@ -68,6 +68,7 @@ sway/.config/sway/local.conf
 sway/.config/sway/tiled_apps.host.list
 sway/.config/sway/wallpapers.host
 waybar/.config/waybar/config.host.jsonc
+waybar/.config/waybar/host.css
 ghostty/.config/ghostty/host.conf
 zathura/.config/zathura/host.conf
 emacs/.config/emacs/host.el
@@ -76,3 +77,4 @@ pipewire/.config/wireplumber/wireplumber.conf.d/99-host-*.conf
 sway/.config/xdg-desktop-portal/sway-portals.conf
 sway/.config/environment.d/99-host.conf
 sway/.config/kanshi/config
+fuzzel/.config/fuzzel/host.ini
