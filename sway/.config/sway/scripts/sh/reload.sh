@@ -10,6 +10,7 @@ if [ -x "$REPO_ROOT/hosts/apply.py" ]; then
 fi
 
 "$HOME/.config/sway/scripts/sh/generate-tiled-rules.sh"
+systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
 swaymsg reload
 pkill -x waybar 2>/dev/null || true
 exec "$HOME/.config/sway/scripts/sh/waybar.sh"
