@@ -10,6 +10,7 @@ qt_theme    = "none"
 
 [sway]
 sync_kde_cursor = false
+extra_raw       = 'for_window [app_id="org.gnome.Settings"] floating enable, resize set 980 700, move position center'
 
 [sway.keyboard]
 xkb_options = "ctrl:nocaps"
@@ -20,8 +21,8 @@ internal_output = "eDP-1"
 mirror_script   = "~/.config/sway/scripts/sh/mirror-external.sh"
 
 [sway.binds]
-"$mod+Shift+n"   = "exec ~/.config/sway/scripts/sh/wifi-menu.sh"
-"$mod+Shift+m"   = "exec ~/.config/sway/scripts/sh/mirror-external.sh toggle eDP-1"
+"$mod+Shift+n"     = "exec env XDG_CURRENT_DESKTOP=GNOME gnome-control-center wifi"
+"$mod+Shift+m"     = "exec ~/.config/sway/scripts/sh/mirror-external.sh toggle eDP-1"
 "--locked $mod+F1" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-mute"
 "--locked $mod+F2" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-down 5"
 "--locked $mod+F3" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-up 5"
@@ -53,7 +54,7 @@ workspaces = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 [waybar]
 mode                       = "auto_single"
 modules_right              = ["custom/recording", "tray", "custom/cpu", "temperature", "memory", "power-profiles-daemon", "battery", "network", "pulseaudio", "custom/notification"]
-network_on_click_right     = "~/.config/sway/scripts/sh/wifi-menu.sh"
+network_on_click_right     = "env XDG_CURRENT_DESKTOP=GNOME gnome-control-center wifi"
 pulseaudio_on_click        = "~/.config/sway/scripts/sh/media-osd.sh vol-mute"
 pulseaudio_on_click_right  = "~/.config/sway/scripts/sh/modal.sh pipewire-mixer"
 pulseaudio_on_click_middle = "~/.config/sway/scripts/sh/modal.sh audio-switcher"

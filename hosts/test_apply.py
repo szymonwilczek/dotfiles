@@ -119,8 +119,11 @@ class HostConfigTests(unittest.TestCase):
         self.assertIn('workspace "eDP-1:10" output eDP-1', sway_conf)
         self.assertIn("exec command -v kanshi", sway_conf)
         self.assertIn(
-            "bindsym $mod+Shift+n exec ~/.config/sway/scripts/sh/wifi-menu.sh",
+            "bindsym $mod+Shift+n exec env XDG_CURRENT_DESKTOP=GNOME gnome-control-center wifi",
             sway_conf,
+        )
+        self.assertIn(
+            'for_window [app_id="org.gnome.Settings"] floating enable', sway_conf
         )
         self.assertIn(
             "bindsym $mod+Shift+m exec ~/.config/sway/scripts/sh/mirror-external.sh toggle eDP-1",
@@ -150,7 +153,9 @@ class HostConfigTests(unittest.TestCase):
         self.assertIn("battery", wb[0])
         self.assertIn("power-profiles-daemon", wb[0])
         self.assertEqual(wb[0]["sway/workspaces"]["format-icons"]["eDP-1:1"], "1")
-        self.assertTrue(wb[0]["network"]["on-click-right"].endswith("wifi-menu.sh"))
+        self.assertTrue(
+            wb[0]["network"]["on-click-right"].endswith("gnome-control-center wifi")
+        )
         self.assertTrue(
             wb[0]["pulseaudio"]["on-click"].endswith("media-osd.sh vol-mute")
         )
