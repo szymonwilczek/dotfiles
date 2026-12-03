@@ -233,6 +233,17 @@ extra_raw   = ""
 [pipewire]
 enable_rules = []  # e.g. ["51-headphones-dt770.conf", "52-monitor-hdmi.conf"]
 
+[portal]
+default        = "gtk"
+file_chooser   = "auto"  # "auto" (kde if kde.portal installed, else default), "kde", "gtk"
+app_chooser    = "auto"  # "auto" (matches file_chooser), "kde", "gtk"
+screencast     = "wlr"
+screenshot     = "wlr"
+secret         = "gnome-keyring"
+inhibit        = "none"
+gtk_use_portal = "auto"  # "auto" (true when file_chooser == "kde"), true, false
+extra_raw      = ""
+
 [scripts]
 wallpapers = [
   "~/Dokumenty/GitHub/dotfiles/wallpapers/ghibli-new.png",

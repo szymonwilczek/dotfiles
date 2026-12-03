@@ -113,11 +113,97 @@ def detect_drm_outputs(drm_root: Path = Path("/sys/class/drm")) -> list[str]:
     return outputs
 
 
-def render_sway_host_conf(host: str, cfg: dict[str, Any]) -> str:
+DEFAULT_PORTALS_DIR = Path("/usr/share/xdg-desktop-portal/portals")
+
+
+def resolve_portal_settings(
+    cfg: dict[str, Any],
+    portals_dir: Path = DEFAULT_PORTALS_DIR,
+) -> dict[str, Any]:
+    """Resolve xdg-desktop-portal backend choices and GTK_USE_PORTAL flag."""
+    portal = cfg.get("portal", {})
+    default_backend = str(portal.get("default", "gtk")).strip() or "gtk"
+    kde_available = (portals_dir / "kde.portal").is_file()
+
+    raw_fc = str(portal.get("file_chooser", "auto")).strip() or "auto"
+    file_chooser = (
+        ("kde" if kde_available else default_backend) if raw_fc == "auto" else raw_fc
+    )
+
+    raw_ac = str(portal.get("app_chooser", "auto")).strip() or "auto"
+    app_chooser = file_chooser if raw_ac == "auto" else raw_ac
+
+    raw_gtk_portal = portal.get("gtk_use_portal", "auto")
+    if isinstance(raw_gtk_portal, bool):
+        gtk_use_portal = raw_gtk_portal
+    else:
+        gtk_use_portal = file_chooser == "kde"
+
+    return {
+        "default": default_backend,
+        "file_chooser": file_chooser,
+        "app_chooser": app_chooser,
+        "screencast": str(portal.get("screencast", "wlr")).strip() or "wlr",
+        "screenshot": str(portal.get("screenshot", "wlr")).strip() or "wlr",
+        "secret": str(portal.get("secret", "gnome-keyring")).strip() or "gnome-keyring",
+        "inhibit": str(portal.get("inhibit", "none")).strip() or "none",
+        "gtk_use_portal": gtk_use_portal,
+        "extra_raw": str(portal.get("extra_raw", "")).strip(),
+    }
+
+
+def render_sway_portals_conf(
+    host: str,
+    cfg: dict[str, Any],
+    portals_dir: Path = DEFAULT_PORTALS_DIR,
+) -> str:
+    """Render sway/.config/xdg-desktop-portal/sway-portals.conf."""
+    p = resolve_portal_settings(cfg, portals_dir=portals_dir)
+    lines = [
+        f"# Generated automatically by hosts/apply.py for host '{host}' - DO NOT EDIT MANUALLY",
+        "[preferred]",
+        f"default={p['default']}",
+        f"org.freedesktop.impl.portal.FileChooser={p['file_chooser']}",
+        f"org.freedesktop.impl.portal.AppChooser={p['app_chooser']}",
+        f"org.freedesktop.impl.portal.ScreenCast={p['screencast']}",
+        f"org.freedesktop.impl.portal.Screenshot={p['screenshot']}",
+        f"org.freedesktop.impl.portal.Secret={p['secret']}",
+        f"org.freedesktop.impl.portal.Inhibit={p['inhibit']}",
+    ]
+    if p["extra_raw"]:
+        lines.append(p["extra_raw"])
+    return "\n".join(lines) + "\n"
+
+
+def render_environment_d_conf(
+    host: str,
+    cfg: dict[str, Any],
+    portals_dir: Path = DEFAULT_PORTALS_DIR,
+) -> str:
+    """Render sway/.config/environment.d/99-host.conf for systemd user sessions."""
+    apps = cfg.get("apps", {})
+    portal = resolve_portal_settings(cfg, portals_dir=portals_dir)
+    lines = [
+        f"# Generated automatically by hosts/apply.py for host '{host}' - DO NOT EDIT MANUALLY"
+    ]
+    qt_theme = apps.get("qt_theme", "auto")
+    if qt_theme not in ("", "auto", "none"):
+        lines.append(f"QT_QPA_PLATFORMTHEME={qt_theme}")
+    if portal["gtk_use_portal"]:
+        lines.append("GTK_USE_PORTAL=1")
+    return "\n".join(lines) + "\n"
+
+
+def render_sway_host_conf(
+    host: str,
+    cfg: dict[str, Any],
+    portals_dir: Path = DEFAULT_PORTALS_DIR,
+) -> str:
     """Render sway/.config/sway/host.conf from merged host config."""
     meta = cfg.get("meta", {})
     apps = cfg.get("apps", {})
     sway = cfg.get("sway", {})
+    portal = resolve_portal_settings(cfg, portals_dir=portals_dir)
     kbd = sway.get("keyboard", {})
     ptr = sway.get("pointer", {})
     tpad = sway.get("touchpad", {})
@@ -134,6 +220,10 @@ def render_sway_host_conf(host: str, cfg: dict[str, Any]) -> str:
     if taskmanager == "auto":
         taskmanager = "~/.config/sway/scripts/sh/open-taskmanager.sh"
 
+    launcher = apps.get("launcher", "fuzzel")
+    if portal["gtk_use_portal"] and "GTK_USE_PORTAL=" not in launcher:
+        launcher = f"env GTK_USE_PORTAL=1 {launcher}"
+
     default_editor = "env GDK_BACKEND=wayland emacsclient -c -a ''"
     lines: list[str] = [
         f"# Generated automatically by hosts/apply.py for host '{host}' - DO NOT EDIT MANUALLY",
@@ -146,7 +236,7 @@ def render_sway_host_conf(host: str, cfg: dict[str, Any]) -> str:
         f"set $up {sway.get('up', 'k')}",
         f"set $right {sway.get('right', 'l')}",
         f"set $term {apps.get('terminal', 'ghostty')}",
-        f"set $menu {apps.get('launcher', 'fuzzel')}",
+        f"set $menu {launcher}",
         f"set $explorer {explorer}",
         f"set $taskmanager {taskmanager}",
         f"set $editor {apps.get('editor', default_editor)}",
@@ -156,15 +246,15 @@ def render_sway_host_conf(host: str, cfg: dict[str, Any]) -> str:
         lines.append(f"set $primary_output {meta['primary_output']}")
 
     lines.extend(["", "### Startup"])
+    dbus_vars = ["WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP=sway"]
     qt_theme = apps.get("qt_theme", "auto")
     if qt_theme not in ("", "auto", "none"):
-        lines.append(
-            f"exec dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME={qt_theme}"
-        )
-    else:
-        lines.append(
-            "exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway"
-        )
+        dbus_vars.append(f"QT_QPA_PLATFORMTHEME={qt_theme}")
+    if portal["gtk_use_portal"]:
+        dbus_vars.append("GTK_USE_PORTAL=1")
+    lines.append(
+        "exec dbus-update-activation-environment --systemd " + " ".join(dbus_vars)
+    )
 
     lines.extend(
         [
@@ -681,10 +771,15 @@ def render_emacs_host_el(host: str, cfg: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_zsh_host(host: str, cfg: dict[str, Any]) -> str:
+def render_zsh_host(
+    host: str,
+    cfg: dict[str, Any],
+    portals_dir: Path = DEFAULT_PORTALS_DIR,
+) -> str:
     """Render zsh/.zshrc.host."""
     z = cfg.get("zsh", {})
     apps = cfg.get("apps", {})
+    portal = resolve_portal_settings(cfg, portals_dir=portals_dir)
     lines = [
         f"# Generated automatically by hosts/apply.py for host '{host}' - DO NOT EDIT MANUALLY"
     ]
@@ -694,6 +789,9 @@ def render_zsh_host(host: str, cfg: dict[str, Any]) -> str:
         "env", {}
     ):
         lines.append(f'export QT_QPA_PLATFORMTHEME="{qt_theme}"')
+
+    if portal["gtk_use_portal"] and "GTK_USE_PORTAL" not in z.get("env", {}):
+        lines.append('export GTK_USE_PORTAL="1"')
 
     for p in z.get("extra_paths", []):
         lines.append(f'export PATH="{p}:$PATH"')
@@ -810,6 +908,14 @@ def apply_host(
             target_host, cfg
         ),
         repo_root / "zsh/.zshrc.host": render_zsh_host(target_host, cfg),
+        repo_root
+        / "sway/.config/xdg-desktop-portal/sway-portals.conf": render_sway_portals_conf(
+            target_host, cfg
+        ),
+        repo_root
+        / "sway/.config/environment.d/99-host.conf": render_environment_d_conf(
+            target_host, cfg
+        ),
     }
 
     changed: list[Path] = []

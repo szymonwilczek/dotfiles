@@ -73,3 +73,5 @@ zathura/.config/zathura/host.conf
 emacs/.config/emacs/host.el
 zsh/.zshrc.host
 pipewire/.config/wireplumber/wireplumber.conf.d/99-host-*.conf
+sway/.config/xdg-desktop-portal/sway-portals.conf
+sway/.config/environment.d/99-host.conf

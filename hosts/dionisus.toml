@@ -11,6 +11,11 @@ qt_theme    = "none"
 [sway]
 sync_kde_cursor = false
 
+[portal]
+file_chooser   = "gtk"
+app_chooser    = "gtk"
+gtk_use_portal = false
+
 [sway.idle]
 dpms_timeout  = 300
 lock_timeout  = 600

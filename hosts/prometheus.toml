@@ -11,6 +11,11 @@ qt_theme    = "kde"
 [sway]
 sync_kde_cursor = true
 
+[portal]
+file_chooser   = "kde"
+app_chooser    = "kde"
+gtk_use_portal = true
+
 [sway.audio]
 bind_scroll_lock = true
 bind_xf86_audio  = true

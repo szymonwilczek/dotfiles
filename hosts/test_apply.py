@@ -79,6 +79,17 @@ class HostConfigTests(unittest.TestCase):
         self.assertTrue((wp_dir / "99-host-51-headphones-dt770.conf").is_file())
         self.assertTrue((wp_dir / "99-host-52-monitor-hdmi.conf").is_file())
 
+        portals = (self.tmp / "sway/.config/xdg-desktop-portal/sway-portals.conf").read_text(encoding="utf-8")
+        self.assertIn("org.freedesktop.impl.portal.FileChooser=kde", portals)
+        self.assertIn("org.freedesktop.impl.portal.AppChooser=kde", portals)
+        env_d = (self.tmp / "sway/.config/environment.d/99-host.conf").read_text(encoding="utf-8")
+        self.assertIn("QT_QPA_PLATFORMTHEME=kde", env_d)
+        self.assertIn("GTK_USE_PORTAL=1", env_d)
+        self.assertIn("set $menu env GTK_USE_PORTAL=1 fuzzel", sway_conf)
+        self.assertIn("GTK_USE_PORTAL=1", sway_conf)
+        zshrc_host = (self.tmp / "zsh/.zshrc.host").read_text(encoding="utf-8")
+        self.assertIn('export GTK_USE_PORTAL="1"', zshrc_host)
+
     def test_dionisus_profile_and_wireplumber_cleanup(self) -> None:
         hosts_apply.apply_host(self.tmp, host="prometheus")
         hosts_apply.apply_host(self.tmp, host="dionisus")
@@ -107,6 +118,12 @@ class HostConfigTests(unittest.TestCase):
         # Switching from prometheus to dionisus must remove desktop WirePlumber rules.
         wp_dir = self.tmp / "pipewire/.config/wireplumber/wireplumber.conf.d"
         self.assertEqual(list(wp_dir.glob("99-host-*.conf")), [])
+
+        portals = (self.tmp / "sway/.config/xdg-desktop-portal/sway-portals.conf").read_text(encoding="utf-8")
+        self.assertIn("org.freedesktop.impl.portal.FileChooser=gtk", portals)
+        env_d = (self.tmp / "sway/.config/environment.d/99-host.conf").read_text(encoding="utf-8")
+        self.assertNotIn("GTK_USE_PORTAL=1", env_d)
+        self.assertIn("set $menu fuzzel", sway_conf)
 
     def test_bind_override_and_disable_plus_local_toml(self) -> None:
         (self.tmp / "hosts/local.toml").write_text(
@@ -162,6 +179,23 @@ class HostConfigTests(unittest.TestCase):
             renders.append(res.stdout)
         self.assertEqual(renders[0], renders[1])
         self.assertEqual(renders[1], renders[2])
+
+    def test_portal_auto_detection(self) -> None:
+        _, cfg = hosts_apply.load_host_config(self.tmp, "unknown-box")
+        portals_with_kde = self.tmp / "portals-kde"
+        portals_with_kde.mkdir()
+        (portals_with_kde / "kde.portal").write_text("[portal]\n", encoding="utf-8")
+        resolved_kde = hosts_apply.resolve_portal_settings(cfg, portals_dir=portals_with_kde)
+        self.assertEqual(resolved_kde["file_chooser"], "kde")
+        self.assertEqual(resolved_kde["app_chooser"], "kde")
+        self.assertTrue(resolved_kde["gtk_use_portal"])
+
+        portals_no_kde = self.tmp / "portals-gtk"
+        portals_no_kde.mkdir()
+        resolved_gtk = hosts_apply.resolve_portal_settings(cfg, portals_dir=portals_no_kde)
+        self.assertEqual(resolved_gtk["file_chooser"], "gtk")
+        self.assertEqual(resolved_gtk["app_chooser"], "gtk")
+        self.assertFalse(resolved_gtk["gtk_use_portal"])
 
 
 if __name__ == "__main__":
