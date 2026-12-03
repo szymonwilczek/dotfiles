@@ -59,6 +59,7 @@ window#waybar {
 #cpu,
 #temperature,
 #memory,
+#power-profiles-daemon,
 #battery,
 #network,
 #pulseaudio {
@@ -80,6 +81,7 @@ window#waybar {
 #cpu:hover,
 #temperature:hover,
 #memory:hover,
+#power-profiles-daemon:hover,
 #battery:hover,
 #network:hover,
 #pulseaudio:hover {
