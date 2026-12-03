@@ -9,19 +9,21 @@ OUTPUTS=$(swaymsg -t get_outputs | jq -r '.[] | select(.active) | .name')
 
 # ensure each active output has its :1 workspace
 for OUTPUT in $OUTPUTS; do
-    swaymsg "focus output $OUTPUT"
-    swaymsg "workspace \"${OUTPUT}:1\""
+    swaymsg "focus output $OUTPUT" >/dev/null 2>&1 || true
+    swaymsg "workspace \"${OUTPUT}:1\"" >/dev/null 2>&1 || true
 done
 
-# clean up any plain-numbered workspaces left by sway's defaults
-PLAIN_WS=$(swaymsg -t get_workspaces | jq -r '.[] | select(.name | test("^[0-9]+$")) | .name + "|" + .output')
+# clean up any plain-numbered or outputless workspaces left by sway's defaults
+BAD_WS=$(swaymsg -t get_workspaces | jq -r '.[] | select(.name | test("^:?[0-9]+$")) | .name + "|" + .output')
 
-for ENTRY in $PLAIN_WS; do
+for ENTRY in $BAD_WS; do
     WS_NAME="${ENTRY%%|*}"
     WS_OUTPUT="${ENTRY##*|}"
-    swaymsg "[workspace=\"$WS_NAME\"]" move container to workspace "${WS_OUTPUT}:1" 2>/dev/null || true
-    swaymsg "focus output $WS_OUTPUT"
-    swaymsg "workspace \"${WS_OUTPUT}:1\""
+    TARGET_WS="${WS_OUTPUT}:1"
+    [ -n "$WS_OUTPUT" ] || continue
+    swaymsg "[workspace=\"^${WS_NAME}\$\"] move container to workspace \"${TARGET_WS}\"" >/dev/null 2>&1 || true
+    swaymsg "focus output $WS_OUTPUT" >/dev/null 2>&1 || true
+    swaymsg "workspace \"${TARGET_WS}\"" >/dev/null 2>&1 || true
 done
 
 # focus primary output from host.conf if present and active, else first active output
@@ -36,6 +38,6 @@ if [ -z "$PRIMARY" ] || ! printf '%s\n' "$OUTPUTS" | grep -qx "$PRIMARY"; then
 fi
 
 if [ -n "$PRIMARY" ]; then
-    swaymsg "focus output $PRIMARY"
-    swaymsg "workspace \"${PRIMARY}:1\""
+    swaymsg "focus output $PRIMARY" >/dev/null 2>&1 || true
+    swaymsg "workspace \"${PRIMARY}:1\"" >/dev/null 2>&1 || true
 fi
