@@ -11,6 +11,21 @@ qt_theme    = "none"
 [sway]
 sync_kde_cursor = false
 
+[sway.keyboard]
+xkb_options = "ctrl:nocaps"
+
+[sway.kanshi]
+enabled         = true
+internal_output = "eDP-1"
+mirror_script   = "~/.config/sway/scripts/sh/mirror-external.sh"
+
+[sway.binds]
+"$mod+Shift+n"   = "exec ~/.config/sway/scripts/sh/wifi-menu.sh"
+"$mod+Shift+m"   = "exec ~/.config/sway/scripts/sh/mirror-external.sh toggle eDP-1"
+"--locked $mod+F1" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-mute"
+"--locked $mod+F2" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-down 5"
+"--locked $mod+F3" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-up 5"
+
 [portal]
 file_chooser   = "gtk"
 app_chooser    = "gtk"
@@ -29,13 +44,21 @@ bind_brightness  = true
 bind_vesktop     = false
 
 [[sway.outputs]]
-name  = "eDP-1"
-mode  = "1920x1080"
-pos   = "0 0"
-scale = 1.0
+name       = "eDP-1"
+mode       = "1920x1080"
+pos        = "0 0"
+scale      = 1.0
+workspaces = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 [waybar]
-mode = "auto_single"
+mode                       = "auto_single"
+modules_right              = ["custom/recording", "tray", "custom/cpu", "temperature", "memory", "power-profiles-daemon", "battery", "network", "pulseaudio", "custom/notification"]
+network_on_click_right     = "~/.config/sway/scripts/sh/wifi-menu.sh"
+pulseaudio_on_click        = "~/.config/sway/scripts/sh/media-osd.sh vol-mute"
+pulseaudio_on_click_right  = "~/.config/sway/scripts/sh/modal.sh pipewire-mixer"
+pulseaudio_on_click_middle = "~/.config/sway/scripts/sh/modal.sh audio-switcher"
+pulseaudio_on_scroll_up    = "~/.config/sway/scripts/sh/media-osd.sh vol-up 5"
+pulseaudio_on_scroll_down  = "~/.config/sway/scripts/sh/media-osd.sh vol-down 5"
 
 [ghostty]
 font_size = 12

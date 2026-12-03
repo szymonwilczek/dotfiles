@@ -62,6 +62,8 @@ class HostConfigTests(unittest.TestCase):
         self.assertIn('workspace "HDMI-A-1:1" output HDMI-A-1', sway_conf)
         self.assertIn("kwriteconfig6", sway_conf)
         self.assertIn("bindsym Scroll_Lock", sway_conf)
+        self.assertNotIn("xkb_options", sway_conf)
+        self.assertNotIn("exec command -v kanshi", sway_conf)
 
         wb = json.loads(
             (self.tmp / "waybar/.config/waybar/config.host.jsonc").read_text(
@@ -74,15 +76,23 @@ class HostConfigTests(unittest.TestCase):
             wb[0]["temperature"]["hwmon-path-abs"],
             "/sys/devices/pci0000:00/0000:00:18.3/hwmon",
         )
+        self.assertNotIn("power-profiles-daemon", wb[0])
+        self.assertNotIn("on-click-right", wb[0]["network"])
+        self.assertNotIn("on-scroll-up", wb[0]["pulseaudio"])
+        self.assertIn("audio-switcher", wb[0]["pulseaudio"]["on-click"])
 
         wp_dir = self.tmp / "pipewire/.config/wireplumber/wireplumber.conf.d"
         self.assertTrue((wp_dir / "99-host-51-headphones-dt770.conf").is_file())
         self.assertTrue((wp_dir / "99-host-52-monitor-hdmi.conf").is_file())
 
-        portals = (self.tmp / "sway/.config/xdg-desktop-portal/sway-portals.conf").read_text(encoding="utf-8")
+        portals = (
+            self.tmp / "sway/.config/xdg-desktop-portal/sway-portals.conf"
+        ).read_text(encoding="utf-8")
         self.assertIn("org.freedesktop.impl.portal.FileChooser=kde", portals)
         self.assertIn("org.freedesktop.impl.portal.AppChooser=kde", portals)
-        env_d = (self.tmp / "sway/.config/environment.d/99-host.conf").read_text(encoding="utf-8")
+        env_d = (self.tmp / "sway/.config/environment.d/99-host.conf").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("QT_QPA_PLATFORMTHEME=kde", env_d)
         self.assertIn("GTK_USE_PORTAL=1", env_d)
         self.assertIn("set $menu env GTK_USE_PORTAL=1 fuzzel", sway_conf)
@@ -104,6 +114,30 @@ class HostConfigTests(unittest.TestCase):
         self.assertIn("XF86MonBrightnessUp", sway_conf)
         self.assertNotIn("kwriteconfig6", sway_conf)
         self.assertNotIn("Scroll_Lock", sway_conf)
+        self.assertIn('xkb_options "ctrl:nocaps"', sway_conf)
+        self.assertIn('workspace "eDP-1:1" output eDP-1', sway_conf)
+        self.assertIn('workspace "eDP-1:10" output eDP-1', sway_conf)
+        self.assertIn("exec command -v kanshi", sway_conf)
+        self.assertIn(
+            "bindsym $mod+Shift+n exec ~/.config/sway/scripts/sh/wifi-menu.sh",
+            sway_conf,
+        )
+        self.assertIn(
+            "bindsym $mod+Shift+m exec ~/.config/sway/scripts/sh/mirror-external.sh toggle eDP-1",
+            sway_conf,
+        )
+        self.assertIn(
+            "bindsym --locked $mod+F1 exec ~/.config/sway/scripts/sh/media-osd.sh vol-mute",
+            sway_conf,
+        )
+
+        kanshi_conf = (self.tmp / "sway/.config/kanshi/config").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("profile internal-only", kanshi_conf)
+        self.assertIn("profile mirror-external", kanshi_conf)
+        self.assertIn("mirror-external.sh start eDP-1", kanshi_conf)
+        self.assertIn("mirror-external.sh stop", kanshi_conf)
 
         wb = json.loads(
             (self.tmp / "waybar/.config/waybar/config.host.jsonc").read_text(
@@ -113,15 +147,30 @@ class HostConfigTests(unittest.TestCase):
         self.assertEqual(len(wb), 1)
         self.assertNotIn("output", wb[0])
         self.assertIn("battery", wb[0])
+        self.assertIn("power-profiles-daemon", wb[0])
         self.assertEqual(wb[0]["sway/workspaces"]["format-icons"]["eDP-1:1"], "1")
+        self.assertTrue(wb[0]["network"]["on-click-right"].endswith("wifi-menu.sh"))
+        self.assertTrue(
+            wb[0]["pulseaudio"]["on-click"].endswith("media-osd.sh vol-mute")
+        )
+        self.assertTrue(
+            wb[0]["pulseaudio"]["on-scroll-up"].endswith("media-osd.sh vol-up 5")
+        )
+        self.assertTrue(
+            wb[0]["pulseaudio"]["on-scroll-down"].endswith("media-osd.sh vol-down 5")
+        )
 
         # Switching from prometheus to dionisus must remove desktop WirePlumber rules.
         wp_dir = self.tmp / "pipewire/.config/wireplumber/wireplumber.conf.d"
         self.assertEqual(list(wp_dir.glob("99-host-*.conf")), [])
 
-        portals = (self.tmp / "sway/.config/xdg-desktop-portal/sway-portals.conf").read_text(encoding="utf-8")
+        portals = (
+            self.tmp / "sway/.config/xdg-desktop-portal/sway-portals.conf"
+        ).read_text(encoding="utf-8")
         self.assertIn("org.freedesktop.impl.portal.FileChooser=gtk", portals)
-        env_d = (self.tmp / "sway/.config/environment.d/99-host.conf").read_text(encoding="utf-8")
+        env_d = (self.tmp / "sway/.config/environment.d/99-host.conf").read_text(
+            encoding="utf-8"
+        )
         self.assertNotIn("GTK_USE_PORTAL=1", env_d)
         self.assertIn("set $menu fuzzel", sway_conf)
 
@@ -185,14 +234,18 @@ class HostConfigTests(unittest.TestCase):
         portals_with_kde = self.tmp / "portals-kde"
         portals_with_kde.mkdir()
         (portals_with_kde / "kde.portal").write_text("[portal]\n", encoding="utf-8")
-        resolved_kde = hosts_apply.resolve_portal_settings(cfg, portals_dir=portals_with_kde)
+        resolved_kde = hosts_apply.resolve_portal_settings(
+            cfg, portals_dir=portals_with_kde
+        )
         self.assertEqual(resolved_kde["file_chooser"], "kde")
         self.assertEqual(resolved_kde["app_chooser"], "kde")
         self.assertTrue(resolved_kde["gtk_use_portal"])
 
         portals_no_kde = self.tmp / "portals-gtk"
         portals_no_kde.mkdir()
-        resolved_gtk = hosts_apply.resolve_portal_settings(cfg, portals_dir=portals_no_kde)
+        resolved_gtk = hosts_apply.resolve_portal_settings(
+            cfg, portals_dir=portals_no_kde
+        )
         self.assertEqual(resolved_gtk["file_chooser"], "gtk")
         self.assertEqual(resolved_gtk["app_chooser"], "gtk")
         self.assertFalse(resolved_gtk["gtk_use_portal"])

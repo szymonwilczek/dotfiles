@@ -42,6 +42,7 @@ extra_raw                     = ""
 
 [sway.keyboard]
 xkb_layout   = "pl_clean"
+xkb_options  = ""
 repeat_delay = 310
 repeat_rate  = 30
 
@@ -170,18 +171,30 @@ rules = [
   'for_window [app_id="sway-net-info"] floating enable, border pixel 2, move position center',
 ]
 
+[sway.kanshi]
+enabled         = false
+internal_output = "eDP-1"
+mirror_script   = "~/.config/sway/scripts/sh/mirror-external.sh"
+
 [waybar]
-mode             = "auto_single"  # "auto_single" or "custom" with [[waybar.bars]]
-height           = 28
-position         = "top"
-modules_left     = ["sway/workspaces"]
-modules_center   = ["custom/spotify", "cffi/clock"]
-modules_right    = ["custom/recording", "tray", "custom/cpu", "temperature", "memory", "battery", "network", "pulseaudio", "custom/notification"]
-temp_hwmon_path  = ""             # empty = auto-detect k10temp/coretemp in /sys/class/hwmon
-temp_input       = "temp1_input"
-temp_critical    = 80
-battery_warning  = 25
-battery_critical = 10
+mode                       = "auto_single"  # "auto_single" or "custom" with [[waybar.bars]]
+height                     = 28
+position                   = "top"
+modules_left               = ["sway/workspaces"]
+modules_center             = ["custom/spotify", "cffi/clock"]
+modules_right              = ["custom/recording", "tray", "custom/cpu", "temperature", "memory", "battery", "network", "pulseaudio", "custom/notification"]
+temp_hwmon_path            = ""             # empty = auto-detect k10temp/coretemp in /sys/class/hwmon
+temp_input                 = "temp1_input"
+temp_critical              = 80
+battery_warning            = 25
+battery_critical           = 10
+network_on_click           = "~/.config/sway/scripts/sh/modal.sh net-info"
+network_on_click_right     = ""
+pulseaudio_on_click        = "~/.config/sway/scripts/sh/modal.sh audio-switcher"
+pulseaudio_on_click_right  = "~/.config/sway/scripts/sh/modal.sh pipewire-mixer"
+pulseaudio_on_click_middle = "pactl set-sink-mute @DEFAULT_SINK@ toggle"
+pulseaudio_on_scroll_up    = ""
+pulseaudio_on_scroll_down  = ""
 
 [ghostty]
 font_size          = 13

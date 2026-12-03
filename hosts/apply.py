@@ -194,6 +194,60 @@ def render_environment_d_conf(
     return "\n".join(lines) + "\n"
 
 
+def render_kanshi_config(host: str, cfg: dict[str, Any]) -> str:
+    """Render sway/.config/kanshi/config for hosts with kanshi enabled."""
+    sway = cfg.get("sway", {})
+    kanshi = sway.get("kanshi", {})
+    lines = [
+        f"# Generated automatically by hosts/apply.py for host '{host}' - DO NOT EDIT MANUALLY"
+    ]
+    if not kanshi.get("enabled", False):
+        lines.append("# kanshi disabled for this host")
+        return "\n".join(lines) + "\n"
+
+    internal = kanshi.get("internal_output", "eDP-1")
+    mirror_script = kanshi.get(
+        "mirror_script", "~/.config/sway/scripts/sh/mirror-external.sh"
+    )
+    out_spec = f"output {internal} enable"
+    for out in sway.get("outputs", []):
+        if out.get("name") == internal:
+            if out.get("mode"):
+                out_spec += f" mode {out['mode']}"
+            if out.get("pos"):
+                pos_parts = str(out["pos"]).split()
+                if len(pos_parts) == 2:
+                    out_spec += f" position {pos_parts[0]},{pos_parts[1]}"
+            if out.get("scale") is not None:
+                out_spec += f" scale {out['scale']}"
+            break
+
+    lines.extend(
+        [
+            "",
+            "profile internal-only {",
+            f"    {out_spec}",
+            f"    exec {mirror_script} stop",
+            "}",
+            "",
+            "profile mirror-external {",
+            f"    {out_spec}",
+            '    output "*" enable',
+            f"    exec {mirror_script} start {internal}",
+            "}",
+            "",
+            "profile mirror-external-multi {",
+            f"    {out_spec}",
+            '    output "*" enable',
+            '    output "*" enable',
+            '    ...output "*" enable',
+            f"    exec {mirror_script} start {internal}",
+            "}",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
 def render_sway_host_conf(
     host: str,
     cfg: dict[str, Any],
@@ -210,6 +264,7 @@ def render_sway_host_conf(
     idle = sway.get("idle", {})
     audio = sway.get("audio", {})
     binds = sway.get("binds", {})
+    kanshi = sway.get("kanshi", {})
     rules = sway.get("window_rules", {}).get("rules", [])
     outputs = sway.get("outputs", [])
 
@@ -299,6 +354,8 @@ def render_sway_host_conf(
         )
 
     lines.append("exec ~/.config/sway/scripts/sh/workspace-init.sh")
+    if kanshi.get("enabled", False):
+        lines.append("exec command -v kanshi >/dev/null 2>&1 && exec kanshi")
 
     lines.extend(["", "### Outputs & Workspaces"])
     subpixel = sway.get("subpixel", "none")
@@ -360,6 +417,7 @@ def render_sway_host_conf(
         ]
     )
 
+    xkb_options = str(kbd.get("xkb_options", "")).strip()
     lines.extend(
         [
             "",
@@ -368,6 +426,7 @@ def render_sway_host_conf(
             f'    xkb_layout "{kbd.get("xkb_layout", "pl_clean")}"',
             f"    repeat_delay {int(kbd.get('repeat_delay', 310))}",
             f"    repeat_rate {int(kbd.get('repeat_rate', 30))}",
+            *([f'    xkb_options "{xkb_options}"'] if xkb_options else []),
             "}",
             "input type:pointer {",
             f"    pointer_accel {ptr.get('pointer_accel', 0.0)}",
@@ -560,14 +619,51 @@ def build_waybar_modules(
             "format-ethernet": "ETH",
             "format-disconnected": "OFFLINE",
             "tooltip-format": "{ipaddr}\n\u2193 {bandwidthDownBytes}  \u2191 {bandwidthUpBytes}",
-            "on-click": "~/.config/sway/scripts/sh/modal.sh net-info",
+            "on-click": wb.get(
+                "network_on_click", "~/.config/sway/scripts/sh/modal.sh net-info"
+            ),
+            **(
+                {"on-click-right": wb["network_on_click_right"]}
+                if wb.get("network_on_click_right")
+                else {}
+            ),
         },
         "pulseaudio": {
             "format": "VOL {volume}%",
             "format-muted": "VOL MUTED",
-            "on-click": "~/.config/sway/scripts/sh/modal.sh audio-switcher",
-            "on-click-right": "~/.config/sway/scripts/sh/modal.sh pipewire-mixer",
-            "on-click-middle": "pactl set-sink-mute @DEFAULT_SINK@ toggle",
+            "on-click": wb.get(
+                "pulseaudio_on_click",
+                "~/.config/sway/scripts/sh/modal.sh audio-switcher",
+            ),
+            "on-click-right": wb.get(
+                "pulseaudio_on_click_right",
+                "~/.config/sway/scripts/sh/modal.sh pipewire-mixer",
+            ),
+            "on-click-middle": wb.get(
+                "pulseaudio_on_click_middle",
+                "pactl set-sink-mute @DEFAULT_SINK@ toggle",
+            ),
+            **(
+                {"on-scroll-up": wb["pulseaudio_on_scroll_up"]}
+                if wb.get("pulseaudio_on_scroll_up")
+                else {}
+            ),
+            **(
+                {"on-scroll-down": wb["pulseaudio_on_scroll_down"]}
+                if wb.get("pulseaudio_on_scroll_down")
+                else {}
+            ),
+        },
+        "power-profiles-daemon": {
+            "format": "PWR {icon}",
+            "tooltip-format": "Power profile: {profile}\nDriver: {driver}",
+            "tooltip": True,
+            "format-icons": {
+                "default": "?",
+                "performance": "PERF",
+                "balanced": "BAL",
+                "power-saver": "SAVE",
+            },
         },
         "battery": {
             "interval": 15,
@@ -914,6 +1010,9 @@ def apply_host(
         ),
         repo_root
         / "sway/.config/environment.d/99-host.conf": render_environment_d_conf(
+            target_host, cfg
+        ),
+        repo_root / "sway/.config/kanshi/config": render_kanshi_config(
             target_host, cfg
         ),
     }
