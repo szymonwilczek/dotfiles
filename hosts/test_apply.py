@@ -133,6 +133,14 @@ class HostConfigTests(unittest.TestCase):
             "bindsym --locked $mod+F1 exec ~/.config/sway/scripts/sh/media-osd.sh vol-mute",
             sway_conf,
         )
+        self.assertIn(
+            "bindsym --locked $mod+F4 exec ~/.config/sway/scripts/sh/media-osd.sh bright-down 5",
+            sway_conf,
+        )
+        self.assertIn(
+            "bindsym --locked $mod+F5 exec ~/.config/sway/scripts/sh/media-osd.sh bright-up 5",
+            sway_conf,
+        )
 
         kanshi_conf = (self.tmp / "sway/.config/kanshi/config").read_text(
             encoding="utf-8"

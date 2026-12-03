@@ -23,9 +23,11 @@ mirror_script   = "~/.config/sway/scripts/sh/mirror-external.sh"
 [sway.binds]
 "$mod+Shift+n"     = "exec env XDG_CURRENT_DESKTOP=GNOME gnome-control-center wifi"
 "$mod+Shift+m"     = "exec ~/.config/sway/scripts/sh/mirror-external.sh toggle eDP-1"
-"--locked $mod+F1" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-mute"
-"--locked $mod+F2" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-down 5"
-"--locked $mod+F3" = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-up 5"
+"--locked $mod+F1"   = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-mute"
+"--locked $mod+F2"   = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-down 5"
+"--locked $mod+F3"   = "exec ~/.config/sway/scripts/sh/media-osd.sh vol-up 5"
+"--locked $mod+F4"   = "exec ~/.config/sway/scripts/sh/media-osd.sh bright-down 5"
+"--locked $mod+F5"   = "exec ~/.config/sway/scripts/sh/media-osd.sh bright-up 5"
 
 [portal]
 file_chooser   = "gtk"
