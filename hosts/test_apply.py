@@ -136,6 +136,7 @@ class HostConfigTests(unittest.TestCase):
         )
         self.assertIn("profile internal-only", kanshi_conf)
         self.assertIn("profile mirror-external", kanshi_conf)
+        self.assertIn('...output "*" enable', kanshi_conf)
         self.assertIn("mirror-external.sh start eDP-1", kanshi_conf)
         self.assertIn("mirror-external.sh stop", kanshi_conf)
 
