@@ -171,8 +171,8 @@ With two dired windows, C and R offer the other one as the target."
     ("ow" "Other window" dired-find-file-other-window)
     ("ot" "Terminal here" my/dired-terminal)]]
   [["Create & rename"
-    ("+"  "Directory" dired-create-directory)
-    ("%"  "File" dired-create-empty-file)
+    ("cd"  "Directory" dired-create-directory)
+    ("cf"  "File" dired-create-empty-file)
     ("cw" "Rename" my/dired-rename)
     ("i"  "Rename many (wdired)" wdired-change-to-wdired-mode)]
    ["Yank path"
@@ -209,8 +209,8 @@ With two dired windows, C and R offer the other one as the target."
       (kbd "DEL") #'my/dired-back
       (kbd "S-<backspace>") #'my/dired-forward
       "i"  #'wdired-change-to-wdired-mode
-      "+"  #'dired-create-directory
-      "%"  #'dired-create-empty-file
+      "cd"  #'dired-create-directory
+      "cf"  #'dired-create-empty-file
       "cw" #'my/dired-rename
       "dd" #'my/dired-delete
       "D"  #'my/dired-delete-permanently
