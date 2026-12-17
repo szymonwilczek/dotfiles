@@ -116,9 +116,10 @@ A new perspective opens DIR in dired, an existing one is just switched to."
     (unless existing
       (dired dir))))
 
-(defvar my/project-search-paths
-  (cl-remove-if-not #'file-directory-p '("~/Dokumenty/GitHub" "~/workspace" "~/projects"))
+(defvar my/project-search-paths nil
   "Directories to automatically scan for projects.")
+(setq my/project-search-paths
+      '("~/Dokumenty/GitHub" "~/workspace" "~/Projects"))
 
 (defun my/project-discover ()
   "Index all projects found under `my/project-search-paths'."
