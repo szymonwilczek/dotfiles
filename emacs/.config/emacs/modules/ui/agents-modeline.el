@@ -105,22 +105,32 @@
          (concat " " g-logo " ")))
       (_ ""))))
 
+(defun my/agents-modeline--buffer-label ()
+  "Return display label for an AI agent buffer without spurious [+] flags."
+  (if (derived-mode-p 'agent-shell-mode
+                      'agent-shell-viewport-view-mode
+                      'agent-shell-viewport-edit-mode
+                      'agent-shell-diff-mode)
+      (format " %s " (buffer-name))
+    (my/modeline-filename)))
+
 (defun my/agents-modeline-render ()
   "Render statusline for AI agent buffers."
   (let* ((selected (mode-line-window-selected-p))
+         (label (my/agents-modeline--buffer-label))
          (usage (or (my/agents-modeline-render-usage selected) ""))
          (usage-w (string-width (format-mode-line usage))))
     (if (not selected)
         ;; inactive window
-        (let ((lhs-w (string-width (format-mode-line (concat " " (my/modeline-filename))))))
+        (let ((lhs-w (string-width (format-mode-line (concat " " label)))))
           (if (and (> usage-w 0) (< (+ lhs-w usage-w 2) (window-width)))
-              (concat " " (my/modeline-filename)
+              (concat " " label
                       (propertize " " 'display `(space :align-to (- right ,usage-w)))
                       usage)
-            (concat " " (my/modeline-filename) " " usage)))
+            (concat " " label " " usage)))
       ;; active window
       (let* ((lhs (concat (my/modeline-evil-mode-info)
-                          (my/modeline-filename)))
+                          label))
              (lhs-w (string-width (format-mode-line lhs))))
         (if (and (> usage-w 0) (< (+ lhs-w usage-w 2) (window-width)))
             (concat lhs

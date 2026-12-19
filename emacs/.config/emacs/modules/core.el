@@ -209,12 +209,18 @@
 
 (defun my/agent-related-buffer-p (&optional buffer)
   "Return non-nil if BUFFER belongs to an AI agent.
-That is an agent terminal, or any buffer named *agent-..., which
-includes the *agent-prompt* draft buffer.  BUFFER defaults to the
-current buffer."
+That is an agent terminal, an `agent-shell' buffer, or any buffer named
+*agent-..., which includes the *agent-prompt* draft buffer.  BUFFER
+defaults to the current buffer."
   (let ((buf (or buffer (current-buffer))))
-    (or (buffer-local-value 'my/agent-buffer-p buf)
-        (string-match-p "\\*agent-" (buffer-name buf)))))
+    (and (buffer-live-p buf)
+         (or (buffer-local-value 'my/agent-buffer-p buf)
+             (string-match-p "\\*agent-" (buffer-name buf))
+             (with-current-buffer buf
+               (derived-mode-p 'agent-shell-mode
+                               'agent-shell-viewport-view-mode
+                               'agent-shell-viewport-edit-mode
+                               'agent-shell-diff-mode))))))
 
 ;; Universal Project Root detection
 (defun my/project-root--detect (dir)

@@ -168,8 +168,10 @@ any window left showing it."
     (if agent-win
         (delete-window agent-win)
       (pcase my/agent-active-name
-        ("Claude" (my/agent-shell-claude))
-        (_        (my/agent-shell-gemini))))))
+        ("Claude"          (my/agent-shell-claude))
+        ("Claude-ACP"      (my/agent-acp-claude))
+        ("Antigravity-ACP" (my/agent-acp-antigravity))
+        (_                 (my/agent-shell-gemini))))))
 
 (defface my/agent-prompt-header
   '((t :inherit (bold font-lock-function-name-face header-line)))
@@ -257,8 +259,9 @@ Press C-c C-c to submit to the agent, or C-c C-k to cancel."
                (and (buffer-live-p b)
                     (or (get-buffer-process b)
                         (with-current-buffer b
-                          (and (boundp 'ghostel--process)
-                               (process-live-p ghostel--process)))))))
+                          (or (and (boundp 'ghostel--process)
+                                   (process-live-p ghostel--process))
+                              (derived-mode-p 'agent-shell-mode)))))))
            (buffer-list)))
 
 (defun my/agent--get-claude-token ()
@@ -335,6 +338,291 @@ Press C-c C-c to submit to the agent, or C-c C-k to cancel."
       (my/agent-claude-update-usage-async))))
 
 (add-hook 'window-selection-change-functions #'my/agent--on-focus-change)
+
+;;; ACP integration
+(declare-function agent-shell-buffers "agent-shell")
+(declare-function agent-shell-cwd "agent-shell-project")
+(declare-function agent-shell-get-config "agent-shell")
+(declare-function agent-shell-quote-region "agent-shell")
+(declare-function agent-shell--start "agent-shell")
+(declare-function agent-shell-antigravity-make-agent-config "agent-shell-antigravity")
+(declare-function agent-shell-anthropic-make-claude-code-config "agent-shell-anthropic")
+(declare-function shell-maker-point-at-last-prompt-p "shell-maker")
+
+(defun my/agent-shell--buffer-p (buffer-or-name _action)
+  "Return non-nil if BUFFER-OR-NAME belongs to `agent-shell'."
+  (when-let* ((buf (get-buffer buffer-or-name)))
+    (with-current-buffer buf
+      (derived-mode-p 'agent-shell-mode
+                      'agent-shell-viewport-view-mode
+                      'agent-shell-viewport-edit-mode
+                      'agent-shell-diff-mode))))
+
+;; route every agent-shell buffer into my right split
+(add-to-list 'display-buffer-alist
+             '(my/agent-shell--buffer-p
+               (my/agent-shell--display-action)))
+
+(defun my/agent-shell--display-action (buffer _alist)
+  "Display `agent-shell' BUFFER in the dedicated right-hand agent split."
+  (let ((win (my/agent-get-or-create-window)))
+    (my/agent--show win buffer)
+    win))
+
+(defun my/agent-shell--on-kill-buffer ()
+  "Close the agent split window when an `agent-shell' buffer is killed."
+  (my/agent-cleanup-on-exit (current-buffer) nil))
+
+(defun my/agent-shell--setup-buffer ()
+  "Configure `agent-shell-mode' buffer to integrate with agent split and modeline."
+  (setq-local my/agent-buffer-p t)
+  (setq-local agent-shell-buffer-name-format 'fixed)
+  (setq-local shell-maker-prompt-before-killing-buffer nil)
+  (setq-local display-line-numbers nil)
+  (display-line-numbers-mode -1)
+  (setq-local global-hl-line-mode nil)
+  (setq-local scroll-margin 0)
+  (add-hook 'kill-buffer-hook #'my/agent-shell--on-kill-buffer nil t)
+  (when (fboundp 'agent-shell-get-config)
+    (let ((id (map-elt (agent-shell-get-config (current-buffer)) :identifier)))
+      (setq-local my/agent-type
+                  (pcase id
+                    ('antigravity "antigravity")
+                    ('claude-code "claude")
+                    (_ "generic"))))))
+
+(defun my/agent-shell--goto-prompt-if-outside (&optional beg-of-prompt)
+  "Jump to the live prompt if point is currently in read-only history.
+When BEG-OF-PROMPT is non-nil, land at the start of the prompt input."
+  (when (and (derived-mode-p 'agent-shell-mode)
+             (not (shell-maker-point-at-last-prompt-p)))
+    (goto-char (point-max))
+    (when beg-of-prompt
+      (comint-bol))))
+
+(defun my/agent-shell-insert-dwim ()
+  "Enter Evil insert state; jump to the live prompt if outside it."
+  (interactive)
+  (my/agent-shell--goto-prompt-if-outside)
+  (evil-insert-state 1))
+
+(defun my/agent-shell-append-dwim ()
+  "Append in Evil insert state; jump to the live prompt if outside it."
+  (interactive)
+  (if (and (derived-mode-p 'agent-shell-mode)
+           (not (shell-maker-point-at-last-prompt-p)))
+      (progn
+        (goto-char (point-max))
+        (evil-insert-state 1))
+    (call-interactively #'evil-append)))
+
+(defun my/agent-shell-insert-line-dwim ()
+  "Insert at start of prompt input; jump to the live prompt if outside it."
+  (interactive)
+  (my/agent-shell--goto-prompt-if-outside t)
+  (call-interactively #'evil-insert-line))
+
+(defun my/agent-shell-append-line-dwim ()
+  "Append at end of prompt input; jump to the live prompt if outside it."
+  (interactive)
+  (my/agent-shell--goto-prompt-if-outside)
+  (call-interactively #'evil-append-line))
+
+(defun my/agent-shell-visual-quote ()
+  "Quote active visual selection into prompt and enter insert state.
+When already inside the live prompt, fall back to `evil-replace'."
+  (interactive)
+  (if (and (derived-mode-p 'agent-shell-mode)
+           (not (shell-maker-point-at-last-prompt-p)))
+      (progn
+        (call-interactively #'agent-shell-quote-region)
+        (when (evil-visual-state-p)
+          (evil-exit-visual-state))
+        (evil-insert-state 1))
+    (call-interactively #'evil-replace)))
+
+(use-package agent-shell
+  :ensure t
+  :defer t
+  :custom
+  (agent-shell-cwd-function #'my/project-root-dwim)
+  (agent-shell-display-action (list #'my/agent-shell--display-action))
+  (agent-shell-file-display-action
+   '((display-buffer-reuse-window display-buffer-use-some-window)
+     (inhibit-same-window . t)))
+  (agent-shell-header-style 'text)
+  (agent-shell-buffer-name-format 'fixed)
+  (agent-shell-highlight-blocks t)
+  (agent-shell-show-session-id nil)
+  (agent-shell-show-welcome-message nil)
+  (agent-shell-user-message-expand-by-default t)
+  (agent-shell-session-restore-verbosity 'full)
+  (agent-shell-transcript-file-path-function nil)
+  :config
+  (add-hook 'agent-shell-mode-hook #'my/agent-shell--setup-buffer)
+
+  ;; Evil integration
+  (with-eval-after-load 'evil
+    (evil-define-key* '(insert normal visual motion emacs) agent-shell-mode-map
+      (kbd "C-w")     evil-window-map
+      (kbd "C-c C-k") #'my/agent-acp-kill)
+    (evil-define-key* 'insert agent-shell-mode-map
+      (kbd "RET")        #'agent-shell-submit
+      (kbd "<return>")   #'agent-shell-submit
+      (kbd "S-<return>") #'newline
+      (kbd "C-<return>") #'newline
+      (kbd "M-RET")      #'newline
+      (kbd "M-<return>") #'newline)
+    (evil-define-key* 'normal agent-shell-mode-map
+      [remap evil-insert]      #'my/agent-shell-insert-dwim
+      [remap evil-append]      #'my/agent-shell-append-dwim
+      [remap evil-insert-line] #'my/agent-shell-insert-line-dwim
+      [remap evil-append-line] #'my/agent-shell-append-line-dwim
+      "i"                      #'my/agent-shell-insert-dwim
+      "a"                      #'my/agent-shell-append-dwim
+      "I"                      #'my/agent-shell-insert-line-dwim
+      "A"                      #'my/agent-shell-append-line-dwim)
+    (evil-define-key* 'visual agent-shell-mode-map
+      "r" #'my/agent-shell-visual-quote)
+
+    (with-eval-after-load 'agent-shell-diff
+      (evil-define-key* '(normal motion emacs) agent-shell-diff-mode-map
+        (kbd "C-w") evil-window-map))
+
+    (with-eval-after-load 'agent-shell-viewport
+      (evil-define-key* '(insert normal visual motion emacs) agent-shell-viewport-edit-mode-map
+        (kbd "C-w") evil-window-map)
+      (evil-define-key* '(insert normal visual motion emacs) agent-shell-viewport-view-mode-map
+        (kbd "C-w") evil-window-map))))
+
+(defun my/agent-acp--buffer-name (name)
+  "Return dedicated buffer name for `agent-shell' NAME in current perspective.
+Uses the same `*agent-<name><proj>*' convention as Ghostel, falling back
+to `*agent-<name>-acp<proj>*' only if a live Ghostel buffer owns that name."
+  (let ((primary (my/agent-buffer-name name)))
+    (if-let* ((existing (get-buffer primary))
+              ((with-current-buffer existing (derived-mode-p 'ghostel-mode))))
+        (my/agent-buffer-name (concat name "-acp"))
+      primary)))
+
+(defun my/agent-acp--find-buffer (identifier dir)
+  "Return existing `agent-shell' buffer for IDENTIFIER in DIR, or nil."
+  (let ((target (file-truename (expand-file-name dir))))
+    (cl-find-if
+     (lambda (buf)
+       (and (buffer-live-p buf)
+            (with-current-buffer buf
+              (and (derived-mode-p 'agent-shell-mode)
+                   (eq (map-elt (agent-shell-get-config buf) :identifier) identifier)
+                   (string= (file-truename (expand-file-name (agent-shell-cwd)))
+                            target)))))
+     (agent-shell-buffers))))
+
+(defun my/agent-acp--kill-buffer-quietly (buf)
+  "Kill `agent-shell' buffer BUF without process exit prompts."
+  (when (and buf (buffer-live-p buf))
+    (with-current-buffer buf
+      (setq-local shell-maker-prompt-before-killing-buffer nil))
+    (when-let* ((proc (get-buffer-process buf)))
+      (set-process-query-on-exit-flag proc nil))
+    (let ((kill-buffer-query-functions
+           (remq 'agent-shell--prompt-queue-confirm-kill-buffer
+                 kill-buffer-query-functions)))
+      (kill-buffer buf))))
+
+(defun my/agent-acp--open (active-name base-name identifier config-fn &optional new-session)
+  "Open or reuse the single `agent-shell' buffer for IDENTIFIER in the right split.
+ACTIVE-NAME updates `my/agent-active-name'.  BASE-NAME names the buffer
+(`*agent-BASE-NAME<persp>*').  CONFIG-FN builds the agent config.
+With non-nil NEW-SESSION, replace the existing buffer with a fresh session."
+  (require 'agent-shell)
+  (setq my/agent-active-name active-name)
+  (let* ((target-dir (my/project-root-dwim default-directory))
+         (buf-name (my/agent-acp--buffer-name base-name))
+         (existing (or (when-let* ((b (get-buffer buf-name)))
+                         (and (with-current-buffer b (derived-mode-p 'agent-shell-mode))
+                              b))
+                       (my/agent-acp--find-buffer identifier target-dir))))
+    (when (and new-session existing)
+      (my/agent-acp--kill-buffer-quietly existing)
+      (setq existing nil))
+    (when (and (not new-session) existing (not (string= (buffer-name existing) buf-name)))
+      (with-current-buffer existing
+        (setq-local agent-shell-buffer-name-format 'fixed)
+        (rename-buffer buf-name t)))
+    (let* ((buf (or existing
+                    (let ((default-directory target-dir))
+                      (agent-shell--start :config (funcall config-fn)
+                                          :cwd target-dir
+                                          :buffer-name buf-name
+                                          :fixed-buffer-name t
+                                          :no-focus t
+                                          :new-session t))))
+           (right-win (my/agent-get-or-create-window)))
+      (select-window right-win)
+      (my/agent--show right-win buf)
+      (my/agent-update-usage-async)
+      buf)))
+
+(defun my/agent-acp-antigravity (&optional arg)
+  "Open or switch to Antigravity in `agent-shell' (right split).
+With prefix argument ARG, start a fresh session in the same buffer."
+  (interactive "P")
+  (require 'agent-shell-antigravity)
+  (my/agent-acp--open "Antigravity-ACP"
+                      "Antigravity"
+                      'antigravity
+                      #'agent-shell-antigravity-make-agent-config
+                      arg))
+
+(defun my/agent-acp-claude (&optional arg)
+  "Open or switch to Claude Code in `agent-shell' (right split).
+With prefix argument ARG, start a fresh session in the same buffer."
+  (interactive "P")
+  (require 'agent-shell-anthropic)
+  (my/agent-acp--open "Claude-ACP"
+                      "Claude"
+                      'claude-code
+                      #'agent-shell-anthropic-make-claude-code-config
+                      arg))
+
+(defun my/agent-acp-new-session ()
+  "Start a fresh `agent-shell' session in the dedicated agent buffer."
+  (interactive)
+  (let* ((choices '("Antigravity" "Claude Code"))
+         (choice (completing-read "New agent-shell session: " choices nil t)))
+    (pcase choice
+      ("Antigravity" (my/agent-acp-antigravity t))
+      ("Claude Code" (my/agent-acp-claude t)))))
+
+(defun my/agent-acp-toggle ()
+  "Toggle the `agent-shell' split window."
+  (interactive)
+  (unless (member my/agent-active-name '("Antigravity-ACP" "Claude-ACP"))
+    (setq my/agent-active-name "Antigravity-ACP"))
+  (my/agent-shell-toggle))
+
+(defun my/agent-acp-kill ()
+  "Kill the active `agent-shell' session buffer and close its split window."
+  (interactive)
+  (require 'agent-shell)
+  (let* ((target-dir (my/project-root-dwim default-directory))
+         (buf (cond
+               ((derived-mode-p 'agent-shell-mode) (current-buffer))
+               ((string= my/agent-active-name "Claude-ACP")
+                (my/agent-acp--find-buffer 'claude-code target-dir))
+               ((string= my/agent-active-name "Antigravity-ACP")
+                (my/agent-acp--find-buffer 'antigravity target-dir))
+               (t (or (my/agent-acp--find-buffer 'antigravity target-dir)
+                      (my/agent-acp--find-buffer 'claude-code target-dir)
+                      (car (agent-shell-buffers)))))))
+    (if (and buf (buffer-live-p buf))
+        (progn
+          (when-let* ((proc (get-buffer-process buf)))
+            (set-process-query-on-exit-flag proc nil))
+          (kill-buffer buf)
+          (message "Closed agent-shell session"))
+      (user-error "No active agent-shell session to close"))))
 
 (require 'agent-keys)
 
