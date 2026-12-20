@@ -278,9 +278,9 @@ the start of the input, or is not made when that start is unknown."
 
   ;; Normal state Ctrl+Backspace
   (evil-define-key* '(normal visual motion) evil-ghostel-mode-map
-    (kbd "C-<backspace>") #'backward-kill-word
-    [C-backspace]         #'backward-kill-word
-    (kbd "<C-backspace>") #'backward-kill-word)
+    (kbd "C-<backspace>") #'my/backward-delete-word
+    [C-backspace]         #'my/backward-delete-word
+    (kbd "<C-backspace>") #'my/backward-delete-word)
 
   (evil-define-key* 'normal evil-ghostel-mode-map
     "p"                         #'my/ghostel-normal-paste

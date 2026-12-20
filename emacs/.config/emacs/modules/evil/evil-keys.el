@@ -46,17 +46,17 @@
   (define-key evil-visual-state-map "-" nil)
 
   ;; Ctrl+Backspace to delete whole word backward
-  (global-set-key (kbd "C-<backspace>") #'backward-kill-word)
-  (global-set-key [C-backspace]         #'backward-kill-word)
-  (global-set-key (kbd "<C-backspace>") #'backward-kill-word)
+  (global-set-key (kbd "C-<backspace>") #'my/backward-delete-word)
+  (global-set-key [C-backspace]         #'my/backward-delete-word)
+  (global-set-key (kbd "<C-backspace>") #'my/backward-delete-word)
 
   (dolist (state '(insert normal visual motion emacs replace))
-    (evil-global-set-key state (kbd "C-<backspace>") #'backward-kill-word)
-    (evil-global-set-key state [C-backspace]         #'backward-kill-word)
-    (evil-global-set-key state (kbd "<C-backspace>") #'backward-kill-word))
+    (evil-global-set-key state (kbd "C-<backspace>") #'my/backward-delete-word)
+    (evil-global-set-key state [C-backspace]         #'my/backward-delete-word)
+    (evil-global-set-key state (kbd "<C-backspace>") #'my/backward-delete-word))
 
-  (define-key minibuffer-local-map (kbd "C-<backspace>") #'backward-kill-word)
-  (define-key minibuffer-local-map [C-backspace]         #'backward-kill-word)
+  (define-key minibuffer-local-map (kbd "C-<backspace>") #'my/backward-delete-word)
+  (define-key minibuffer-local-map [C-backspace]         #'my/backward-delete-word)
 
   (evil-define-key 'insert minibuffer-local-map (kbd "C-y") #'yank)
 
@@ -89,6 +89,11 @@
       (define-key map (kbd "C-k") nil t))))
 
 (add-hook 'evil-collection-setup-hook #'my/evil-collection-free-window-keys)
+
+(defun my/backward-delete-word (arg)
+  "Delete ARG words backward without touching the kill ring or clipboard."
+  (interactive "p")
+  (delete-region (point) (progn (backward-word arg) (point))))
 
 (defun my/window-maximize-toggle ()
   "Show the selected window alone, or bring back the layout it left.
