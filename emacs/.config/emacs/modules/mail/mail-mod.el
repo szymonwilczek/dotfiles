@@ -49,10 +49,17 @@ Each entry is a plist (:name NAME :address EMAIL :fullname DISPLAY).")
    my/mail-accounts))
 
 (defun my/mail--sync-command ()
-  "Build mbsync command string from configured accounts."
-  (concat "mbsync "
-          (mapconcat (lambda (a) (plist-get a :name))
-                     my/mail-accounts " ")))
+  "Build resilient per-account mbsync command string from `my/mail-accounts'.
+Each of my account runs with a 60s timeout so one stalled or failing
+server cannot hang or abort syncing the remaining accounts."
+  (if my/mail-accounts
+      (concat
+       "for acc in "
+       (mapconcat (lambda (a) (shell-quote-argument (plist-get a :name)))
+                  my/mail-accounts " ")
+       "; do timeout 60 mbsync \"$acc\" || "
+       "echo \"[mail-sync] $acc failed (exit $?)\" >&2; done")
+    "true"))
 
 (use-package mu4e
   :ensure nil
@@ -96,6 +103,7 @@ Each entry is a plist (:name NAME :address EMAIL :fullname DISPLAY).")
   ;; Sync
   (mu4e-update-interval 300)
   (mu4e-index-update-in-background t)
+  (mu4e-index-update-error-warning nil)
   (mu4e-hide-index-messages t)
 
   ;; Bookmarks
@@ -341,9 +349,19 @@ HSL spacing beyond that so neighboring accounts never share similar hues."
   "Open unified INBOX for all configured mailboxes in mu4e."
   (interactive)
   (require 'mu4e)
+  (unless (and mu4e--initialized mu4e-error-func)
+    (mu4e--init-handlers))
   (let ((query "maildir:/.*INBOX/ AND NOT flag:trashed"))
-    (if (and (fboundp 'mu4e-running-p) (mu4e-running-p))
+    (if (and (fboundp 'mu4e-running-p) (mu4e-running-p) mu4e--started)
         (mu4e-search query)
       (mu4e--start (lambda () (mu4e-search query))))))
+
+(when (daemonp)
+  (run-with-timer
+   10 nil
+   (lambda ()
+     (require 'mu4e)
+     (unless (and (fboundp 'mu4e-running-p) (mu4e-running-p))
+       (mu4e t)))))
 
 (provide 'mail-mod)
